@@ -1,0 +1,21 @@
+{
+  "name": "moscow-gis",
+  "version": "2.0.0",
+  "private": true,
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "next dev --webpack -H 127.0.0.1",
+    "build": "next build --webpack",
+    "start": "next start -H 127.0.0.1",
+    "test": "node tests/portal.test.js",
+    "benchmark": "node scripts/benchmark.js",
+    "package:win": "node scripts/package-windows.js",
+    "format": "prettier --write src tests scripts next.config.mjs --ignore-unknown"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": { "prettier": "3.10.3" }
+}

@@ -2,4 +2,6 @@
 *.cmd text eol=crlf
 *.js text eol=lf
 *.png binary
-data/moscow.json -diff
+*.jsx text eol=lf
+*.mjs text eol=lf
+public/moscow.json -diff
