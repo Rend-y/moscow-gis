@@ -1,0 +1,17 @@
+{
+  "extends": "./.nuxt/tsconfig.json",
+  "compilerOptions": {
+    "strict": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noUncheckedIndexedAccess": false,
+    "types": ["node"]
+  },
+  "include": [
+    ".nuxt/nuxt.d.ts",
+    "src/**/*.ts",
+    "src/**/*.vue",
+    "nuxt.config.ts"
+  ]
+}

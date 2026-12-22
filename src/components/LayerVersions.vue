@@ -1,36 +1,37 @@
-<script setup>
+<script setup lang="ts">
 import { onMounted, ref } from "vue";
 import { FileUp, FileCheck2, History } from "@lucide/vue";
-import { api } from "../lib/client.js";
+import { api } from "../lib/client.ts";
+import type { Layer, JobSummary, Job } from "../shared/types.ts";
 const props = defineProps({ initialLayer: { type: Number, required: true } });
 const emit = defineEmits(["error"]);
 const layer = ref(props.initialLayer),
-  layers = ref([]),
-  rows = ref([]),
-  file = ref(null);
+  layers = ref<Layer[]>([]),
+  rows = ref<JobSummary[]>([]),
+  file = ref<HTMLInputElement | null>(null);
 const report = ref(""),
   busy = ref(true);
-async function run(fn) {
+async function run(fn: () => Promise<void>) {
   busy.value = true;
   emit("error", "");
   try {
     await fn();
   } catch (e) {
-    emit("error", e.message);
+    emit("error", e instanceof Error ? e.message : "Ошибка запроса");
   } finally {
     busy.value = false;
   }
 }
 async function refresh() {
   const [catalog, history] = await Promise.all([
-    api("catalog"),
-    api("jobs?layer=" + layer.value),
+    api.catalog(),
+    api.jobs(layer.value),
   ]);
   layers.value = catalog.layers;
   rows.value = history;
 }
 onMounted(() => run(refresh));
-function describe(job) {
+function describe(job: Job) {
   const errors = job.issues.filter((i) => !i.warning).length;
   report.value = [
     "Задание № " +
@@ -47,7 +48,7 @@ function describe(job) {
   ].join("\n");
 }
 async function upload() {
-  const f = file.value.files[0];
+  const f = file.value?.files?.[0];
   if (!f || f.size > 4194304) throw Error("Выберите файл размером до 4 МиБ");
   let data;
   try {
@@ -55,10 +56,10 @@ async function upload() {
   } catch {
     throw Error("Ошибка JSON");
   }
-  describe(await api("import", { layer: layer.value, data }));
+  describe(await api.importLayer(layer.value, data));
   await refresh();
 }
-async function publish(version) {
+async function publish(version: number | null) {
   if (
     !confirm(
       version
@@ -67,7 +68,7 @@ async function publish(version) {
     )
   )
     return;
-  await api("publish", { layer: layer.value, version });
+  await api.publish(layer.value, version);
   await refresh();
   report.value = version ? "На карте версия " + version : "Слой скрыт с карты";
 }
@@ -87,7 +88,7 @@ async function publish(version) {
             v-model="layer"
             :disabled="busy"
             @change="
-              file.value = '';
+              if (file) file.value = '';
               report = '';
               rows = [];
               run(refresh);
@@ -166,9 +167,7 @@ async function publish(version) {
               <td>
                 <button
                   :disabled="busy"
-                  @click="
-                    run(async () => describe(await api('report?id=' + r.id)))
-                  "
+                  @click="run(async () => describe(await api.job(r.id)))"
                 >
                   Протокол
                 </button>

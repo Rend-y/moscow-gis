@@ -1,3 +1,4 @@
+import ts from "typescript-eslint";
 import js from "@eslint/js";
 import vue from "eslint-plugin-vue";
 import globals from "globals";
@@ -16,9 +17,10 @@ export default [
     ],
   },
   js.configs.recommended,
+  ...ts.configs.recommended,
   ...vue.configs["flat/recommended"],
   {
-    files: ["**/*.{js,mjs,vue}"],
+    files: ["**/*.{js,mjs,vue,ts}"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module" },
     rules: {
       "no-unused-vars": ["error", { caughtErrors: "none" }],
@@ -28,7 +30,7 @@ export default [
     },
   },
   {
-    files: ["src/**/*.vue", "src/map/**/*.js", "src/lib/**/*.js"],
+    files: ["src/**/*.vue", "src/map/**/*.ts", "src/lib/**/*.ts"],
     languageOptions: { globals: globals.browser },
     rules: { "vue/no-v-html": "error", "vue/require-explicit-emits": "error" },
   },
@@ -37,9 +39,21 @@ export default [
     rules: { "vue/multi-word-component-names": "off" },
   },
   {
-    files: ["src/server/**/*.js", "*.mjs", "tests/**/*.js", "scripts/**/*.js"],
+    files: ["src/server/**/*.ts", "*.mjs", "tests/**/*.js", "scripts/**/*.js"],
     languageOptions: { globals: globals.node },
   },
   { files: ["tests/**", "scripts/**"], rules: { "no-console": "off" } },
+  {
+    files: ["**/*.vue"],
+    languageOptions: { parserOptions: { parser: ts.parser } },
+  },
+  {
+    files: ["**/*.{ts,vue}"],
+    rules: {
+      "no-undef": "off",
+      "no-unused-vars": "off",
+      "@typescript-eslint/no-unused-vars": "error",
+    },
+  },
   prettier,
 ];

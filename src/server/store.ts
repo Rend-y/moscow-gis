@@ -1,27 +1,35 @@
 import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
-import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import type { SQLInputValue, SQLOutputValue } from "node:sqlite";
+import type { Job, Collection, PointRow } from "../shared/types.ts";
 
-import { check, validate, bounds } from "./validation.js";
+import { check, validate, bounds } from "./validation.ts";
 class Store {
-  constructor(file) {
+  readonly db: DatabaseSync;
+  constructor(file: string) {
     this.db = new DatabaseSync(file);
     this.db.exec("PRAGMA busy_timeout=5000");
     this.db.exec(
       fs.readFileSync(process.cwd() + "/src/server/schema.sql", "utf8"),
     );
-    this.db.function("fold", (s) => s.toLowerCase());
+    this.db.function("fold", (s) => String(s).toLowerCase());
   }
-  one(sql, ...a) {
-    return this.db.prepare(sql).get(...a);
+  one<T = Record<string, SQLOutputValue>>(
+    sql: string,
+    ...a: SQLInputValue[]
+  ): T | undefined {
+    return this.db.prepare(sql).get(...a) as T | undefined;
   }
-  all(sql, ...a) {
-    return this.db.prepare(sql).all(...a);
+  all<T = Record<string, SQLOutputValue>>(
+    sql: string,
+    ...a: SQLInputValue[]
+  ): T[] {
+    return this.db.prepare(sql).all(...a) as T[];
   }
-  run(sql, ...a) {
-    return this.db.prepare(sql).run(...a).lastInsertRowid;
+  run(sql: string, ...a: SQLInputValue[]) {
+    return Number(this.db.prepare(sql).run(...a).lastInsertRowid);
   }
-  tx(fn) {
+  tx<T>(fn: () => T): T {
     this.db.exec("BEGIN IMMEDIATE");
     try {
       const result = fn();
@@ -32,7 +40,7 @@ class Store {
       throw e;
     }
   }
-  log(actor, action, detail) {
+  log(actor: string, action: string, detail: string) {
     this.run(
       "INSERT INTO audit(actor,action,detail) VALUES(?,?,?)",
       actor,
@@ -41,46 +49,36 @@ class Store {
     );
   }
   init() {
-    if (this.one("SELECT id FROM layers")) return;
+    if (this.one("SELECT id FROM layers")) {
+      // Retire the shared demo accounts used in earlier databases.
+      if (this.one("SELECT 1 FROM users WHERE credential LIKE '%:%'"))
+        this.tx(() => {
+          this.run("DELETE FROM sessions");
+          this.run(
+            "UPDATE users SET credential='!', role='visitor' WHERE credential LIKE '%:%'",
+          );
+        });
+      return;
+    }
     this.tx(() => {
-      for (const name of ["admin", "analyst", "operator", "guest"]) {
-        const salt = randomBytes(16).toString("hex");
-        const key = scryptSync(name + "-8", salt, 32).toString("hex");
-        this.run(
-          "INSERT INTO users VALUES(?,?,?)",
-          name,
-          salt + ":" + key,
-          name === "guest" ? "visitor" : name,
-        );
-      }
+      this.run("INSERT INTO users VALUES('system','!','visitor')");
       this.run("INSERT INTO layers(title) VALUES('Парки'),('Библиотеки')");
     });
     for (const [id, file] of [
       [1, "parks"],
       [2, "books"],
-    ]) {
+    ] as const) {
       const data = JSON.parse(
-        fs.readFileSync(process.cwd() + "/data/" + file + ".geojson"),
+        fs.readFileSync(process.cwd() + "/data/" + file + ".geojson", "utf8"),
       );
-      const r = this.load("operator", id, data);
-      this.publish("operator", id, r.version);
+      const r = this.load("system", id, data);
+      check(r.version, "Ошибка начальных данных", 500);
+      this.publish("system", id, r.version);
     }
   }
-  login(name, password) {
-    const row = this.one("SELECT * FROM users WHERE login=?", name);
-    check(row && typeof password === "string", "Ошибка входа", 401);
-    const [salt, key] = row.credential.split(":");
-    check(
-      timingSafeEqual(Buffer.from(key, "hex"), scryptSync(password, salt, 32)),
-      "Ошибка входа",
-      401,
-    );
-    this.log(name, "Вход", row.role);
-  }
-  load(actor, layer, data) {
-    const issues = validate(data),
-      rows = data.features;
-    const jobFor = (status) => {
+  load(actor: string, layer: number, data: unknown) {
+    const { issues, points, total } = validate(data);
+    const jobFor = (status: Job["status"]): Job => {
       const id = this.run(
         "INSERT INTO jobs(layer,author,status,issues,total) " +
           "VALUES(?,?,?,?,?)",
@@ -88,7 +86,7 @@ class Store {
         actor,
         status,
         JSON.stringify(issues),
-        rows.length,
+        total,
       );
       this.log(actor, status, "Слой " + layer + ", задание " + id);
       return { id, status, issues };
@@ -107,19 +105,11 @@ class Store {
           "INSERT INTO points" +
             "(version,code,name,note,x,y) VALUES(?,?,?,?,?,?)",
         );
-        for (const f of rows) {
-          const p = f.properties;
-          insert.run(
-            job.version,
-            p.code.trim(),
-            p.name.trim(),
-            p.note?.trim() || "",
-            ...f.geometry.coordinates,
-          );
-        }
+        for (const p of points)
+          insert.run(job.version, p.code, p.name, p.note, p.x, p.y);
         return job;
       });
-    } catch (e) {
+    } catch {
       issues.push({
         row: 0,
         msg: "Сбой записи, изменения отменены",
@@ -128,7 +118,7 @@ class Store {
       return this.tx(() => jobFor("FAILED"));
     }
   }
-  publish(actor, layer, version) {
+  publish(actor: string, layer: number, version: number | null) {
     this.tx(() => {
       const old = this.one("SELECT current FROM layers WHERE id=?", layer);
       check(
@@ -154,8 +144,16 @@ class Store {
       );
     });
   }
-  search(layer, q, box, index = Boolean(box)) {
-    const v = this.one("SELECT current FROM layers WHERE id=?", layer)?.current;
+  search(
+    layer: number,
+    q: string,
+    box?: string | null,
+    index = Boolean(box),
+  ): Collection {
+    const v = this.one<{ current: number | null }>(
+      "SELECT current FROM layers WHERE id=?",
+      layer,
+    )?.current;
     check(v, "Слой не опубликован", 404);
     const [w, s, e, n] = bounds(box);
     const query = index
@@ -163,7 +161,7 @@ class Store {
         "b.x2>=? AND b.x1<=? AND b.y2>=? AND b.y1<=? AND "
       : "points p WHERE ";
     const args = index ? [w, e, s, n] : [];
-    const rows = this.all(
+    const rows = this.all<PointRow>(
       "SELECT p.* FROM " +
         query +
         "p.version=? AND " +

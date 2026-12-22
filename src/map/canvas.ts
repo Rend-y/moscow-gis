@@ -1,20 +1,39 @@
-"use strict";
+import type { Position, PointFeature } from "../shared/types.ts";
+type Layers = Record<string, string>;
+interface Tile {
+  x: number;
+  y: number;
+  size: number;
+  layers: Layers;
+  paths: Record<string, Path2D>;
+}
+interface Label {
+  kind: string;
+  name: string;
+  pos: Position;
+}
+type Camera = { x: number; y: number; k: number; local: boolean };
+type Atlas = {
+  tiles: [number, number, number, Layers][];
+  labels: [string, string, number, number][];
+};
+
 // Система координат тайлов Web Mercator. Полная ширина мира — 4096 тайлов.
 const rad = Math.PI / 180;
-function project([lon, lat]) {
+function project([lon, lat]: number[]): Position {
   const phi = Math.min(89.999999, Math.max(-89.999999, lat)) * rad;
   return [
     ((lon + 180) / 360) * 4096,
     (1 - Math.asinh(Math.tan(phi)) / Math.PI) * 2048,
   ];
 }
-function reverse([x, y]) {
+function reverse([x, y]: Position): Position {
   return [
     Math.max(-180, Math.min(180, (x * 360) / 4096 - 180)),
     Math.atan(Math.sinh(Math.PI * (1 - y / 2048))) / rad,
   ];
 }
-let atlas;
+let atlas: Promise<ReturnType<typeof parseAtlas>> | null;
 async function loadAtlas() {
   if (!atlas)
     atlas = fetch("/moscow.json")
@@ -29,9 +48,9 @@ async function loadAtlas() {
       });
   return atlas;
 }
-function parseAtlas(data) {
-  const tiles = [],
-    labels = [];
+function parseAtlas(data: Atlas) {
+  const tiles: Tile[] = [],
+    labels: Label[] = [];
   for (const [z, x, y, layers] of data.tiles) {
     const size = 2 ** (12 - z);
     tiles.push({ x: x * size, y: y * size, size, layers, paths: {} });
@@ -41,20 +60,35 @@ function parseAtlas(data) {
   labels.sort((a, b) => a.kind.localeCompare(b.kind));
   return { tiles, labels };
 }
-export function attachMap(root, points, area, choose, select, onError) {
-  const $ = (id) => root.querySelector("#" + id);
-  const say = (id, s) => ($(id).textContent = s);
-  let tiles = [],
-    labels = [],
-    selected = null,
+export function attachMap(
+  root: HTMLElement,
+  points: PointFeature[],
+  area: string,
+  choose: (i: number) => void,
+  select: (box: string) => void,
+  onError: (msg: string) => void,
+) {
+  const $ = (id: string) => root.querySelector<HTMLElement>("#" + id)!;
+  const say = (id: string, s: string) => ($(id).textContent = s);
+  let tiles: Tile[] = [],
+    labels: Label[] = [],
+    selected: number | null = null,
     disposed = false;
-  const c = $("canvas"),
-    ctx = c.getContext("2d");
+  const c = $("canvas") as HTMLCanvasElement,
+    ctx = c.getContext("2d")!;
 
   let showLabels = true,
-    camera = null,
-    targets = [],
-    drag = null,
+    camera: Camera,
+    fitted = false,
+    targets: { x: number; y: number; i: number }[] = [],
+    drag: {
+      x: number;
+      y: number;
+      X: number;
+      Y: number;
+      origin: Camera;
+      id: number;
+    } | null = null,
     mode = false,
     frame = 0;
   function fit() {
@@ -73,6 +107,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       (c.clientWidth - 76) / Math.max(0.0001, b - a),
       (c.clientHeight - 137) / Math.max(0.0001, e - d),
     );
+    fitted = true;
     camera = {
       x: (a + b) / 2,
       y: (d + e) / 2 - 14 / Math.max(0.01, k),
@@ -80,19 +115,19 @@ export function attachMap(root, points, area, choose, select, onError) {
       local: a >= 2473 && b <= 2479 && d >= 1278 && e <= 1283,
     };
   }
-  function pixel([x, y]) {
+  function pixel([x, y]: Position): Position {
     return [
       (x - camera.x) * camera.k + c.clientWidth / 2,
       (y - camera.y) * camera.k + c.clientHeight / 2,
     ];
   }
-  function world(x, y) {
+  function world(x: number, y: number): Position {
     return [
       camera.x + (x - c.clientWidth / 2) / camera.k,
       camera.y + (y - c.clientHeight / 2) / camera.k,
     ];
   }
-  function drawTile(tile, X, Y, size) {
+  function drawTile(tile: Tile, X: number, Y: number, size: number) {
     const k = size / 4096;
     ctx.save();
     ctx.translate(X, Y);
@@ -102,7 +137,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     ctx.fillStyle = "#f3f4f3";
     ctx.fillRect(-1, -1, size + 2, size + 2);
     ctx.scale(k, k);
-    function paint(name, color, width = 0) {
+    function paint(name: string, color: string, width = 0) {
       if (!tile.layers[name]) return;
       const path = (tile.paths[name] ??= new Path2D(tile.layers[name]));
       if (width) {
@@ -141,7 +176,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     const w = c.clientWidth,
       h = c.clientHeight;
     if (!w || !h || !tiles.length) return;
-    if (!camera) fit();
+    if (!fitted) fit();
     if (camera.local) {
       const padX = w / (2 * camera.k),
         padY = h / (2 * camera.k);
@@ -188,7 +223,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       const [x, y] = pixel(project(p.geometry.coordinates));
       return { x, y, i };
     });
-    if (targets[selected])
+    if (selected !== null && targets[selected])
       root.classList.toggle("card-top", targets[selected].y > h * 0.55);
     const busy = targets.map(({ x, y }) => [x - 17, y - 18, x + 17, y + 18]);
     busy.push(
@@ -196,7 +231,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       [w - 76, h / 2 - 112, w, h / 2 + 122],
       [0, h - 36, w, h],
     );
-    function label(name, x, y, type) {
+    function label(name: string, x: number, y: number, type: string) {
       const city = type === "city",
         pin = type === "pin",
         metro = type === "railway";
@@ -290,7 +325,7 @@ export function attachMap(root, points, area, choose, select, onError) {
         ctx.font = "bold 13px Segoe UI";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(i + 1, x, y);
+        ctx.fillText(String(i + 1), x, y);
       }
     }
     if (drag && mode) {
@@ -320,8 +355,8 @@ export function attachMap(root, points, area, choose, select, onError) {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(draw);
   }
-  function zoom(f, x = c.clientWidth / 2, y = c.clientHeight / 2) {
-    if (!camera) return;
+  function zoom(f: number, x = c.clientWidth / 2, y = c.clientHeight / 2) {
+    if (!fitted) return;
     const [a, b] = world(x, y);
     camera.k = Math.max(Math.min(135, camera.k), Math.min(2400, camera.k * f));
     const [u, v] = world(x, y);
@@ -329,7 +364,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     camera.y += b - v;
     redraw();
   }
-  function selectMode(value) {
+  function selectMode(value: boolean) {
     mode = value;
     c.style.cursor = mode ? "crosshair" : "grab";
     $("selectArea").classList.toggle("primary", mode);
@@ -337,7 +372,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     say("modeText", mode ? "Отменить выделение" : "Выделить область");
   }
   const observer = new ResizeObserver(() => {
-    camera = null;
+    fitted = false;
     redraw();
   });
   observer.observe(c);
@@ -349,7 +384,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     zoom(e.deltaY < 0 ? 1.25 : 0.8, e.offsetX, e.offsetY);
   };
   c.onpointerdown = (e) => {
-    if (!camera || drag) return;
+    if (!fitted || drag) return;
     c.setPointerCapture(e.pointerId);
     drag = {
       x: e.offsetX,
@@ -406,17 +441,21 @@ export function attachMap(root, points, area, choose, select, onError) {
       if (!disposed) onError(e.message);
     });
   return {
-    labels(value) {
+    labels(value: boolean) {
       showLabels = value;
       redraw();
     },
     reset() {
-      camera = null;
+      fitted = false;
       selectMode(false);
       redraw();
     },
-    highlight(i) {
+    highlight(i: number | null) {
       selected = i;
+      if (i === null) {
+        redraw();
+        return;
+      }
       const t = targets[i];
       if (
         t &&

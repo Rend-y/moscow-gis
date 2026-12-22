@@ -1,4 +1,6 @@
-<script setup>
+<script setup lang="ts">
+import type { PortalView, Viewer } from "../shared/types.ts";
+import AuthDialog from "../components/AuthDialog.vue";
 import { ref, computed, watch } from "vue";
 import { useAsyncData, useRequestFetch, useRoute } from "#imports";
 import {
@@ -12,7 +14,7 @@ import {
   Settings,
   UserRound,
 } from "@lucide/vue";
-import { api, roles } from "../lib/client.js";
+import { api, roles } from "../lib/client.ts";
 import MapView from "../components/MapView.vue";
 import LayerVersions from "../components/LayerVersions.vue";
 import AdminPanel from "../components/AdminPanel.vue";
@@ -26,39 +28,38 @@ const {
   error,
 } = await useAsyncData(
   "portal",
-  () => request("/api/view", { query: route.query }),
+  () => request<PortalView>("/api/view", { query: route.query }),
   { watch: [() => route.fullPath] },
 );
-const viewer = computed(() => page.value?.viewer);
+const viewer = computed<Viewer>(
+  () =>
+    page.value?.viewer ?? { role: "visitor", user: null, setupNeeded: false },
+);
 const tab = ref("map");
-const dialog = ref(null);
-const help = ref(null);
+const dialog = ref<InstanceType<typeof AuthDialog> | null>(null);
+const help = ref<HTMLDialogElement | null>(null);
 const notice = ref("");
-const authError = ref("");
+
 const busy = ref(false);
 watch(page, () => {
   notice.value = "";
 });
-async function navigate(key) {
+async function navigate(key: string) {
   if (key === "map" && tab.value !== "map") await refresh();
   tab.value = key;
   notice.value = "";
 }
-async function auth(event) {
-  if (!viewer.value.user && !event) {
-    authError.value = "";
-    dialog.value.showModal();
+async function auth() {
+  if (!viewer.value.user) {
+    dialog.value?.open();
     return;
   }
   busy.value = true;
   try {
-    if (event)
-      await api("login", Object.fromEntries(new FormData(event.currentTarget)));
-    else await api("logout", {});
+    await api.logout();
     location.reload();
   } catch (e) {
-    if (event) authError.value = e.message;
-    else notice.value = e.message;
+    notice.value = e instanceof Error ? e.message : "Ошибка выхода";
   } finally {
     busy.value = false;
   }
@@ -87,7 +88,6 @@ async function auth(event) {
           <Map />Карта
         </button>
         <button
-          v-if="viewer.role === 'operator'"
           id="jobsTab"
           :class="{ active: tab === 'jobs' }"
           @click="navigate('jobs')"
@@ -108,7 +108,7 @@ async function auth(event) {
           class="help"
           aria-label="Справка"
           title="Справка"
-          @click="help.showModal()"
+          @click="help?.showModal()"
         >
           <CircleHelp /><span>Справка</span>
         </button>
@@ -138,40 +138,15 @@ async function auth(event) {
         :initial-layer="page.layer"
         @error="notice = $event"
       />
-      <AdminPanel v-if="tab === 'admin'" @error="notice = $event" />
+      <AdminPanel
+        v-if="tab === 'admin'"
+        :actor="viewer.user"
+        @error="notice = $event"
+      />
     </main>
-    <dialog ref="dialog" aria-labelledby="authTitle">
-      <button class="close" aria-label="Закрыть" @click="dialog.close()">
-        <X />
-      </button>
-      <form id="auth" class="grid gap-4" @submit.prevent="auth">
-        <h2 id="authTitle">Вход в геопортал</h2>
-        <label
-          >Логин<input
-            id="login"
-            name="name"
-            autocomplete="username"
-            required
-            autofocus
-        /></label>
-        <label
-          >Пароль<input
-            id="password"
-            type="password"
-            name="password"
-            autocomplete="current-password"
-            required
-        /></label>
-        <p class="muted">
-          Учебные записи — analyst, operator, admin и guest. К логину добавьте
-          -8, например operator-8.
-        </p>
-        <p v-if="authError" role="alert">{{ authError }}</p>
-        <button class="primary" :disabled="busy">Войти</button>
-      </form>
-    </dialog>
+    <AuthDialog ref="dialog" :setup-needed="viewer.setupNeeded" />
     <dialog ref="help" aria-labelledby="helpTitle">
-      <button class="close" aria-label="Закрыть справку" @click="help.close()">
+      <button class="close" aria-label="Закрыть справку" @click="help?.close()">
         <X />
       </button>
       <h2 id="helpTitle">Как работать с картой</h2>
@@ -186,9 +161,10 @@ async function auth(event) {
       </p>
       <p>
         После входа аналитик может скачать GeoJSON, оператор — обновить слои,
-        администратор — посмотреть журнал и изменить роль гостя.
+        администратор — выполнять обе операции, просматривать журнал и назначать
+        роли. После регистрации вы получаете роль посетителя.
       </p>
-      <button class="primary" @click="help.close()">Понятно</button>
+      <button class="primary" @click="help?.close()">Понятно</button>
     </dialog>
   </div>
   <main v-else class="panel">

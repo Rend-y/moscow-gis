@@ -1,4 +1,4 @@
-import { Store } from "../src/server/store.js";
+import { Store } from "../src/server/store.ts";
 import assert from "node:assert/strict";
 import os from "node:os";
 const db = new Store(":memory:");
@@ -20,9 +20,9 @@ for (const n of [100, 1000, 10000]) {
     },
     properties: { code: String(i), name: "Точка сетки " + i, note: "Тест" },
   }));
-  const r = db.load("operator", 1, { type: "FeatureCollection", features });
+  const r = db.load("system", 1, { type: "FeatureCollection", features });
   assert.equal(r.status, "SAVED");
-  db.publish("operator", 1, r.version);
+  db.publish("system", 1, r.version);
   for (const area of [
     "37.57,55.71,37.5795,55.7195",
     "37.57,55.71,37.67,55.81",

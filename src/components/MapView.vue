@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import {
   ref,
   computed,
@@ -26,33 +26,33 @@ import {
   Check,
   MapPin,
 } from "@lucide/vue";
-import { attachMap } from "../map/canvas.js";
-import { api } from "../lib/client.js";
-const props = defineProps({
-  page: { type: Object, required: true },
-  pending: Boolean,
-});
+import { attachMap } from "../map/canvas.ts";
+import { api } from "../lib/client.ts";
+import type { PortalView } from "../shared/types.ts";
+const props = defineProps<{ page: PortalView; pending: boolean }>();
 const emit = defineEmits(["error", "reload"]);
 const router = useRouter();
 const points = computed(() => props.page.result.features);
 const query = ref(props.page.q),
-  selected = ref(null),
-  map = ref(null),
-  list = ref(null);
+  selected = ref<number | null>(null),
+  map = ref<HTMLElement | null>(null),
+  list = ref<HTMLElement | null>(null);
 const labels = ref(true),
   copied = ref(false),
-  boundsDialog = ref(null);
-const current = computed(() => points.value[selected.value]);
+  boundsDialog = ref<HTMLDialogElement | null>(null);
+const current = computed(() =>
+  selected.value === null ? undefined : points.value[selected.value],
+);
 const coordinates = computed(() =>
   current.value?.geometry.coordinates.join(", "),
 );
 const fields = ["Запад", "Юг", "Восток", "Север"];
-const limits = ref([]),
+const limits = ref<number[]>([]),
   boundsError = ref("");
-let engine;
+let engine: ReturnType<typeof attachMap> | undefined;
 
-function go(layer, q = "", bbox = "") {
-  const query = { layer: String(layer) };
+function go(layer: number, q = "", bbox = "") {
+  const query: Record<string, string> = { layer: String(layer) };
   if (q) query.q = q;
   if (bbox) query.bbox = bbox;
   if (
@@ -70,7 +70,7 @@ function manual() {
     .split(",")
     .map(Number);
   boundsError.value = "";
-  boundsDialog.value.showModal();
+  boundsDialog.value?.showModal();
 }
 function apply() {
   const [w, s, e, n] = limits.value;
@@ -78,15 +78,15 @@ function apply() {
     boundsError.value = "Проверьте порядок границ";
     return;
   }
-  boundsDialog.value.close();
+  boundsDialog.value?.close();
   go(props.page.layer, query.value, limits.value.join(","));
 }
-function select(i, scroll = false) {
+function select(i: number | null, scroll = false) {
   copied.value = false;
   selected.value = i;
   engine?.highlight(i);
   if (matchMedia("(max-width:760px)").matches) {
-    if (i !== null && !scroll) map.value.scrollIntoView({ block: "center" });
+    if (i !== null && !scroll) map.value?.scrollIntoView({ block: "center" });
     return;
   }
   if (scroll)
@@ -100,6 +100,7 @@ function connect() {
   engine?.destroy();
   selected.value = null;
   query.value = props.page.q;
+  if (!map.value || !list.value) return;
   list.value.scrollTop = 0;
   engine = attachMap(
     map.value,
@@ -116,7 +117,7 @@ watch(() => props.page, connect, { flush: "post" });
 onBeforeUnmount(() => engine?.destroy());
 async function copy() {
   try {
-    await navigator.clipboard.writeText(coordinates.value);
+    await navigator.clipboard.writeText(coordinates.value || "");
     copied.value = true;
   } catch {
     emit("error", "Скопируйте координаты вручную");
@@ -125,9 +126,7 @@ async function copy() {
 async function download() {
   try {
     const { layer, q, bbox, result } = props.page;
-    const data = await api(
-      "export?" + new URLSearchParams({ layer, q, bbox, v: result.version }),
-    );
+    const data = await api.exportLayer(layer, q, bbox, result.version);
     const a = document.createElement("a");
     a.href = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], {
@@ -138,7 +137,7 @@ async function download() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   } catch (e) {
-    emit("error", e.message);
+    emit("error", e instanceof Error ? e.message : "Ошибка запроса");
   }
 }
 </script>
@@ -188,7 +187,7 @@ async function download() {
           aria-label="Слой"
           name="layer"
           :value="page.layer"
-          @change="go($event.target.value)"
+          @change="go(Number(($event.target as HTMLSelectElement).value))"
         >
           <option
             v-for="l in page.viewer.layers"
@@ -242,7 +241,7 @@ async function download() {
           </div>
         </div>
         <button
-          v-if="page.viewer.role === 'analyst'"
+          v-if="['analyst', 'admin'].includes(page.viewer.role)"
           id="export"
           class="primary"
           :disabled="!points.length || pending"
@@ -279,7 +278,7 @@ async function download() {
           id="reset"
           class="glass"
           @click="
-            engine.reset();
+            engine?.reset();
             go(page.layer);
           "
         >
@@ -298,7 +297,7 @@ async function download() {
           class="glass icon"
           aria-label="Вписать объекты в карту"
           title="Вписать объекты"
-          @click="engine.reset()"
+          @click="engine?.reset()"
         >
           <Maximize />
         </button>
@@ -309,7 +308,7 @@ async function download() {
           :aria-pressed="labels"
           @click="
             labels = !labels;
-            engine.labels(labels);
+            engine?.labels(labels);
           "
         >
           <Tags />
@@ -326,7 +325,7 @@ async function download() {
           <X />
         </button>
         <div class="card-title flex gap-3 items-center">
-          <span class="number">{{ selected + 1 }}</span>
+          <span class="number">{{ (selected ?? 0) + 1 }}</span>
           <h2>{{ current.properties.name }}</h2>
         </div>
         <p>{{ current.properties.note || "Без описания" }}</p>
@@ -359,7 +358,7 @@ async function download() {
       </div>
     </section>
     <dialog ref="boundsDialog" aria-labelledby="boxTitle">
-      <button class="close" aria-label="Закрыть" @click="boundsDialog.close()">
+      <button class="close" aria-label="Закрыть" @click="boundsDialog?.close()">
         <X />
       </button>
       <h2 id="boxTitle">Границы области</h2>

@@ -19,7 +19,7 @@ assert.match(
   }),
   /^x64 v24\./,
 );
-for (const cmd of ["lint", "build"])
+for (const cmd of ["lint", "typecheck", "build"])
   execFileSync(process.execPath, [process.env.npm_execpath, "run", cmd], {
     stdio: "inherit",
   });
@@ -33,7 +33,9 @@ const copy = (from, to = from) =>
 for (const file of [
   "package.json",
   "package-lock.json",
-  "nuxt.config.mjs",
+  "nuxt.config.ts",
+  "tsconfig.json",
+  "docs/API.md",
   "eslint.config.mjs",
   "START.cmd",
   "TEST.cmd",
@@ -50,7 +52,7 @@ for (const file of [
   copy(file);
 for (const folder of ["src", "scripts", "tests", "data"]) {
   for (const file of fs.readdirSync(folder, { recursive: true })) {
-    if (/\.(vue|js|sql|css|scss|geojson)$/.test(file))
+    if (/\.(vue|ts|js|sql|css|scss|geojson)$/.test(file))
       copy(path.join(folder, file));
   }
 }
