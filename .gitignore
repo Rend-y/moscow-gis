@@ -1,0 +1,12 @@
+*.sqlite
+*.sqlite-*
+*.db
+runtime/
+node_modules/
+.env
+.env.*
+*.zip
+*.pdf
+*.log
+.DS_Store
+Thumbs.db

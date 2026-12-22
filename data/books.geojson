@@ -1,0 +1,65 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B01",
+        "name": "Российская государственная библиотека",
+        "note": "Воздвиженка"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609532,
+          55.751662
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B02",
+        "name": "Государственная публичная историческая библиотека России",
+        "note": "Старосадский переулок"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.640185,
+          55.756127
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B03",
+        "name": "Российская государственная детская библиотека",
+        "note": "Калужская площадь"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.612762,
+          55.728521
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B04",
+        "name": "Библиотека имени А. П. Чехова",
+        "note": "Страстной бульвар"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609066,
+          55.765891
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "T01",
+        "name": "Парк Горького",
+        "note": "На правом берегу Москвы-реки"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.600241,
+          55.727095
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "T02",
+        "name": "Парк «Зарядье»",
+        "note": "Между Варваркой и Москворецкой набережной"
+      },
+      "geometry": null
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "T03",
+        "note": "Каретный Ряд"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609034,
+          55.770744
+        ]
+      }
+    }
+  ]
+}

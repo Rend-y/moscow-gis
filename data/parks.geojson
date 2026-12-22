@@ -1,0 +1,125 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P01",
+        "name": "Парк Горького",
+        "note": "На правом берегу Москвы-реки"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.600241,
+          55.727095
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P02",
+        "name": "Александровский сад",
+        "note": "У западной стены Кремля"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.613508,
+          55.752145
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P03",
+        "name": "Парк «Зарядье»",
+        "note": "Между Варваркой и Москворецкой набережной"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.628952,
+          55.751212
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P04",
+        "name": "Парк «Сокольники»",
+        "note": "К северу от станции метро «Сокольники»"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.671631,
+          55.799529
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P05",
+        "name": "Сад «Эрмитаж»",
+        "note": "Каретный Ряд"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609034,
+          55.770744
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P06",
+        "name": "Сад имени Н. Э. Баумана",
+        "note": "Между Старой и Новой Басманными улицами"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.659405,
+          55.767645
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P07",
+        "name": "Нескучный сад",
+        "note": "Между Ленинским проспектом и Москвой-рекой"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.587989,
+          55.717602
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P08",
+        "name": "Ботанический сад МГУ «Аптекарский огород»",
+        "note": "Рядом с проспектом Мира"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.635748,
+          55.778362
+        ]
+      }
+    }
+  ]
+}
