@@ -54,4 +54,4 @@ function bounds(s) {
   );
   return b;
 }
-module.exports = { check, validate, bounds };
+export { check, validate, bounds };

@@ -1,5 +1,11 @@
-import { check } from "./validation";
-import { catalog, identity, requireRole, endSession, signIn } from "./session";
+import { check } from "./validation.js";
+import {
+  catalog,
+  identity,
+  requireRole,
+  endSession,
+  signIn,
+} from "./session.js";
 
 export function dispatch(db, op, params, body, token) {
   const viewer = identity(db, token);

@@ -1,9 +1,8 @@
-"use strict";
-const { DatabaseSync } = require("node:sqlite");
-const fs = require("node:fs");
-const { randomBytes, scryptSync, timingSafeEqual } = require("node:crypto");
+import { DatabaseSync } from "node:sqlite";
+import fs from "node:fs";
+import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 
-const { check, validate, bounds } = require("./validation");
+import { check, validate, bounds } from "./validation.js";
 class Store {
   constructor(file) {
     this.db = new DatabaseSync(file);
@@ -190,4 +189,4 @@ class Store {
     };
   }
 }
-module.exports = { Store };
+export { Store };

@@ -1,8 +1,8 @@
-const fs = require("node:fs");
-const { spawn } = require("node:child_process");
-const net = require("node:net");
-const { once } = require("node:events");
-const { setTimeout: delay } = require("node:timers/promises");
+import fs from "node:fs";
+import { spawn } from "node:child_process";
+import net from "node:net";
+import { once } from "node:events";
+import { setTimeout as delay } from "node:timers/promises";
 
 async function launch(env = {}) {
   const host = "127.0.0.1";
@@ -10,28 +10,19 @@ async function launch(env = {}) {
   await once(probe, "listening");
   const port = probe.address().port;
   await new Promise((resolve) => probe.close(resolve));
-  const standalone = fs.existsSync("server.js");
-  if (!standalone && !fs.existsSync(".next/BUILD_ID"))
-    throw Error("Сначала выполните npm run build");
-  const args = standalone
-    ? ["server.js"]
-    : [
-        require.resolve("next/dist/bin/next"),
-        "start",
-        "-H",
-        host,
-        "-p",
-        String(port),
-      ];
+  const args = [".output/server/index.mjs"];
+  if (!fs.existsSync(args[0])) throw Error("Сначала выполните npm run build");
   const child = spawn(process.execPath, args, {
     stdio: "inherit",
     env: {
       ...process.env,
       ...env,
       PORT: String(port),
-      HOSTNAME: host,
+      HOST: host,
+      NITRO_HOST: host,
+      NITRO_PORT: String(port),
       NODE_ENV: "production",
-      NEXT_TELEMETRY_DISABLED: "1",
+      NUXT_TELEMETRY_DISABLED: "1",
     },
   });
   const url = "http://" + host + ":" + port;
@@ -59,8 +50,8 @@ async function launch(env = {}) {
     throw e;
   }
 }
-module.exports = { launch };
-if (require.main === module) {
+export { launch };
+if (import.meta.main) {
   launch()
     .then(({ url, child }) => {
       console.log(url, "\nCtrl+C — остановить сервер");

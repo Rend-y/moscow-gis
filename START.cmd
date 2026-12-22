@@ -9,11 +9,9 @@ if errorlevel 1 (
   echo Install Node.js 24 or download the Windows x64 release.
   goto done
 )
-if not exist "server.js" (
-  if not exist ".next\BUILD_ID" (
+if not exist ".output\server\index.mjs" (
     echo Run npm ci and npm run build first. Or download the Windows x64 release.
     goto done
-  )
 )
 "%NODE_BIN%" scripts\launch.js --open
 :done

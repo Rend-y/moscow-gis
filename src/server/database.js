@@ -1,4 +1,4 @@
-import { Store } from "./store";
+import { Store } from "./store.js";
 import path from "node:path";
 
 export function database() {

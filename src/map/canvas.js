@@ -51,7 +51,8 @@ export function attachMap(root, points, area, choose, select, onError) {
   const c = $("canvas"),
     ctx = c.getContext("2d");
 
-  let camera = null,
+  let showLabels = true,
+    camera = null,
     targets = [],
     drag = null,
     mode = false,
@@ -70,11 +71,11 @@ export function attachMap(root, points, area, choose, select, onError) {
     const k = Math.min(
       2000,
       (c.clientWidth - 76) / Math.max(0.0001, b - a),
-      (c.clientHeight - 85) / Math.max(0.0001, e - d),
+      (c.clientHeight - 137) / Math.max(0.0001, e - d),
     );
     camera = {
       x: (a + b) / 2,
-      y: (d + e) / 2,
+      y: (d + e) / 2 - 14 / Math.max(0.01, k),
       k: Math.max(0.01, k),
       local: a >= 2473 && b <= 2479 && d >= 1278 && e <= 1283,
     };
@@ -98,7 +99,7 @@ export function attachMap(root, points, area, choose, select, onError) {
     ctx.beginPath();
     ctx.rect(-0.4, -0.4, size + 0.8, size + 0.8);
     ctx.clip();
-    ctx.fillStyle = "#efece6";
+    ctx.fillStyle = "#f3f4f3";
     ctx.fillRect(-1, -1, size + 2, size + 2);
     ctx.scale(k, k);
     function paint(name, color, width = 0) {
@@ -115,15 +116,15 @@ export function attachMap(root, points, area, choose, select, onError) {
     }
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
-    paint("land", "#e6e2e0");
-    paint("school", "#efe6d8");
-    paint("green", "#c8dfb2");
-    paint("wood", "#a8d1a2");
-    if (camera.k > 450) paint("building", "#ddd8d1");
-    paint("river", "#92cbdc", 1.8);
-    paint("water", "#92cbdc");
+    paint("land", "#e7ebf0");
+    paint("school", "#ede7e5");
+    paint("green", "#c3e7d0");
+    paint("wood", "#a0d9b6");
+    if (camera.k > 450) paint("building", "#dcdfe7");
+    paint("river", "#98cff9", 1.8);
+    paint("water", "#98cff9");
     const scale = Math.min(2.4, Math.max(0.65, Math.sqrt(camera.k / 220)));
-    paint("rail", "#c7c2bd", 1.4 * scale);
+    paint("rail", "#c6cbd4", 1.4 * scale);
     if (camera.k > 550) paint("path", "#f8f6ed", 1.1 * scale);
     if (camera.k > 280) paint("service", "#fff", 1.2 * scale);
     paint("minor", "#ffffff", 1.6 * scale);
@@ -131,8 +132,8 @@ export function attachMap(root, points, area, choose, select, onError) {
     paint("secondary", "#ded7c9", 3.3 * scale);
     paint("secondary", "#fff", 2.45 * scale);
     for (const l of ["primary", "trunk"]) {
-      paint(l, "#dfbd8c", (l === "trunk" ? 4 : 3.35) * scale);
-      paint(l, "#ffe0a6", (l === "trunk" ? 3 : 2.5) * scale);
+      paint(l, "#d5d9de", (l === "trunk" ? 4 : 3.35) * scale);
+      paint(l, "#fffdf9", (l === "trunk" ? 3 : 2.5) * scale);
     }
     ctx.restore();
   }
@@ -151,7 +152,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       if (padY <= 2.5)
         camera.y = Math.max(1278 + padY, Math.min(1283 - padY, camera.y));
     }
-    const d = devicePixelRatio;
+    const d = Math.min(devicePixelRatio, 2);
     c.width = w * d;
     c.height = h * d;
     ctx.scale(d, d);
@@ -187,8 +188,14 @@ export function attachMap(root, points, area, choose, select, onError) {
       const [x, y] = pixel(project(p.geometry.coordinates));
       return { x, y, i };
     });
+    if (targets[selected])
+      root.classList.toggle("card-top", targets[selected].y > h * 0.55);
     const busy = targets.map(({ x, y }) => [x - 17, y - 18, x + 17, y + 18]);
-    busy.push([0, 0, 180, 52], [w - 60, 0, w, 100], [0, h - 28, w, h]);
+    busy.push(
+      [0, 0, 394, 74],
+      [w - 76, h / 2 - 112, w, h / 2 + 122],
+      [0, h - 36, w, h],
+    );
     function label(name, x, y, type) {
       const city = type === "city",
         pin = type === "pin",
@@ -217,9 +224,9 @@ export function attachMap(root, points, area, choose, select, onError) {
       ctx.lineWidth = 4;
       ctx.strokeStyle = "#fffffff2";
       ctx.fillStyle = city
-        ? "#324857"
+        ? "#233856"
         : pin
-          ? "#164e43"
+          ? "#203956"
           : metro
             ? "#455b82"
             : "#657079";
@@ -229,12 +236,12 @@ export function attachMap(root, points, area, choose, select, onError) {
       ctx.fillText(name, x, y);
       return true;
     }
-    if (camera.k < 490) {
+    if (showLabels && camera.k < 490) {
       const [x, y] = pixel(project([37.61749, 55.75054]));
       label("Москва", x, y - 52, "city");
     }
     for (const { x, y, i } of targets) {
-      if (points.length > 32) break;
+      if (!showLabels || points.length > 32) break;
       const p = points[i].properties;
       const name = p.name
         .replace("Ботанический сад МГУ ", "")
@@ -253,7 +260,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       ])
         if (label(name, x + dx, y + dy, "pin")) break;
     }
-    for (const { kind, name, pos } of labels) {
+    for (const { kind, name, pos } of showLabels ? labels : []) {
       if (kind === "city" || (kind === "railway" && camera.k < 420)) continue;
       const [x, y] = pixel(pos);
       label(kind === "railway" ? "Ⓜ " + name : name.toUpperCase(), x, y, kind);
@@ -261,11 +268,22 @@ export function attachMap(root, points, area, choose, select, onError) {
     for (const { x, y, i } of targets) {
       const on = i === selected;
       ctx.beginPath();
-      ctx.arc(x, y, on ? 16 : 13, 0, Math.PI * 2);
-      ctx.fillStyle = on ? "#c44925" : "#006e60";
+      if (on) {
+        ctx.fillStyle = "#0b80642b";
+        ctx.arc(x, y, 27, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+      }
+      ctx.save();
+      ctx.shadowColor = "#142e6552";
+      ctx.shadowOffsetY = 3;
+      ctx.shadowBlur = 8;
+      ctx.arc(x, y, on ? 18 : 15, 0, Math.PI * 2);
+      ctx.fillStyle = on ? "#0b8064" : "#2856da";
       ctx.fill();
+      ctx.restore();
       ctx.strokeStyle = "white";
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 2.7;
       ctx.stroke();
       if (points.length <= 99) {
         ctx.fillStyle = "white";
@@ -315,7 +333,8 @@ export function attachMap(root, points, area, choose, select, onError) {
     mode = value;
     c.style.cursor = mode ? "crosshair" : "grab";
     $("selectArea").classList.toggle("primary", mode);
-    say("selectArea", mode ? "Отменить выделение" : "Выделить область");
+    $("selectArea").setAttribute("aria-pressed", String(mode));
+    say("modeText", mode ? "Отменить выделение" : "Выделить область");
   }
   const observer = new ResizeObserver(() => {
     camera = null;
@@ -369,7 +388,7 @@ export function attachMap(root, points, area, choose, select, onError) {
       selectMode(false);
       select(nextArea);
     } else if (Math.hypot(x - X, y - Y) < 6) {
-      const t = targets.find((t) => Math.hypot(X - t.x, Y - t.y) < 16);
+      const t = targets.find((t) => Math.hypot(X - t.x, Y - t.y) < 22);
       if (t) choose(t.i);
     }
     redraw();
@@ -387,6 +406,10 @@ export function attachMap(root, points, area, choose, select, onError) {
       if (!disposed) onError(e.message);
     });
   return {
+    labels(value) {
+      showLabels = value;
+      redraw();
+    },
     reset() {
       camera = null;
       selectMode(false);

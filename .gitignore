@@ -12,6 +12,9 @@ node_modules/
 Thumbs.db
 
 .next/
+.nuxt/
+.output/
+.data/
 coverage/
 *.tsbuildinfo
 

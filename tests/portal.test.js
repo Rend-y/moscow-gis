@@ -1,9 +1,9 @@
-"use strict";
-const assert = require("node:assert/strict");
-const fs = require("node:fs"),
-  os = require("node:os"),
-  path = require("node:path");
-const { Store } = require("../src/server/store");
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { Store } from "../src/server/store.js";
+import { launch } from "../scripts/launch.js";
 const data = (f) =>
   JSON.parse(fs.readFileSync(process.cwd() + "/data/" + f + ".geojson"));
 async function main() {
@@ -11,7 +11,6 @@ async function main() {
   const file = path.join(dir, "check.sqlite"),
     db = new Store(file);
   db.init();
-  const { launch } = require("../scripts/launch");
   const server = await launch({ GIS_DB: file });
   let cookie = "",
     i = 0;
@@ -47,6 +46,55 @@ async function main() {
   }
   try {
     const page = await html("/");
+    const view = await req("/api/view?layer=2&q=Чехова");
+    eq(
+      "Nuxt: слой и выбранный объект",
+      [
+        view.layer,
+        view.result.version,
+        view.result.features.map((f) => f.properties.code),
+      ],
+      [2, 2, ["B04"]],
+    );
+    eq(
+      "Область и название через API страницы",
+      (
+        await req("/api/view?layer=1&q=парк&bbox=37.58,55.71,37.61,55.74")
+      ).result.features.map((f) => f.properties.code),
+      ["P01"],
+    );
+    eq(
+      "Пустая выборка",
+      (await req("/api/view?q=неизвестный")).result.features.length,
+      0,
+    );
+    eq(
+      "Закрытая операция без сеанса",
+      (await fetch(server.url + "/api/admin")).status,
+      403,
+    );
+    eq(
+      "Страница выдаётся без общего кеша",
+      (await fetch(server.url)).headers
+        .get("cache-control")
+        ?.includes("no-store"),
+      true,
+    );
+    eq(
+      "Запрет изменения с другого сайта",
+      (
+        await fetch(server.url + "/api/logout", {
+          method: "POST",
+          headers: {
+            origin: "https://example.org",
+            "content-type": "application/json",
+          },
+          body: "{}",
+        })
+      ).status,
+      403,
+    );
+
     eq(
       "SSR: первый ответ содержит точки и каталог",
       page.includes("Парк Горького") &&

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { check } from "./validation";
+import { check } from "./validation.js";
 
 const hash = (token) =>
   createHash("sha256")

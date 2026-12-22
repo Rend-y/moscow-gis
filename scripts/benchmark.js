@@ -1,11 +1,12 @@
-const { Store } = require("../src/server/store");
-const assert = require("node:assert/strict");
+import { Store } from "../src/server/store.js";
+import assert from "node:assert/strict";
+import os from "node:os";
 const db = new Store(":memory:");
 db.init();
 console.log(
   process.version,
   db.one("SELECT sqlite_version() s").s,
-  require("node:os").cpus()[0].model,
+  os.cpus()[0].model,
 );
 for (const n of [100, 1000, 10000]) {
   const features = Array.from({ length: n }, (_, i) => ({
