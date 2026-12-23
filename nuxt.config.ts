@@ -24,6 +24,7 @@ export default defineNuxtConfig({
     "@fontsource-variable/inter/index.css",
     "~/assets/tailwind.css",
     "~/assets/main.scss",
+    "~/assets/atlas.scss",
   ],
   vite: { plugins: [tailwindcss()] },
   nitro: {

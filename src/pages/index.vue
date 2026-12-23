@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import type { PortalView, Viewer } from "../shared/types.ts";
+import type { Dataset } from "../shared/atlas.ts";
+import { Layers, Upload } from "@lucide/vue";
+import AtlasView from "../components/AtlasView.vue";
 import AuthDialog from "../components/AuthDialog.vue";
 import { ref, computed, watch } from "vue";
 import { useAsyncData, useRequestFetch, useRoute } from "#imports";
@@ -35,7 +38,18 @@ const viewer = computed<Viewer>(
   () =>
     page.value?.viewer ?? { role: "visitor", user: null, setupNeeded: false },
 );
-const tab = ref("map");
+const { data: datasets, refresh: refreshAtlas } = await useAsyncData(
+  "atlas",
+  () => request<Dataset[]>("/api/atlas"),
+);
+const canUpload = computed(() =>
+  ["operator", "admin"].includes(viewer.value.role),
+);
+const tab = ref(
+  datasets.value?.some((d) => d.published) && !route.fullPath.includes("?")
+    ? "atlas"
+    : "map",
+);
 const dialog = ref<InstanceType<typeof AuthDialog> | null>(null);
 const help = ref<HTMLDialogElement | null>(null);
 const notice = ref("");
@@ -76,7 +90,7 @@ async function auth() {
         >
       </div>
       <nav
-        v-if="['admin', 'operator'].includes(viewer.role)"
+        v-if="canUpload || datasets?.length"
         class="flex items-center gap-2"
         aria-label="Разделы"
       >
@@ -88,6 +102,14 @@ async function auth() {
           <Map />Карта
         </button>
         <button
+          id="atlasTab"
+          :class="{ active: tab === 'atlas' }"
+          @click="navigate('atlas')"
+        >
+          <Layers />Слои по тегам
+        </button>
+        <button
+          v-if="canUpload"
           id="jobsTab"
           :class="{ active: tab === 'jobs' }"
           @click="navigate('jobs')"
@@ -133,6 +155,18 @@ async function auth() {
         @error="notice = $event"
         @reload="refresh()"
       />
+      <AtlasView
+        v-if="tab === 'atlas'"
+        :datasets="datasets || []"
+        :role="viewer.role"
+        @refresh="refreshAtlas()"
+        @error="notice = $event"
+      />
+      <div v-if="tab === 'jobs'" class="open-atlas">
+        <button class="primary" @click="navigate('atlas')">
+          <Upload />Загрузить один файл по тегам
+        </button>
+      </div>
       <LayerVersions
         v-if="tab === 'jobs'"
         :initial-layer="page.layer"
@@ -150,6 +184,11 @@ async function auth() {
         <X />
       </button>
       <h2 id="helpTitle">Как работать с картой</h2>
+      <p>
+        Для общего файла выберите «Слои по тегам». Оператор загружает снимок,
+        проверяет группы и публикует его. Включайте слои флажками, приближайте
+        группы точек и фильтруйте объекты по тегам.
+      </p>
       <p>
         Выберите парки или библиотеки. Введите часть названия и нажмите Enter.
         Откройте объект из списка или нажмите на его номер на карте.
@@ -172,3 +211,41 @@ async function auth() {
     <button @click="refresh()">Повторить</button>
   </main>
 </template>
+
+<style lang="scss">
+.open-atlas {
+  max-width: 1190px;
+  margin: 24px auto 0;
+  padding: 0 24px;
+}
+@media (max-width: 1530px) {
+  .top:has(nav) {
+    .city,
+    #user,
+    .help span {
+      display: none;
+    }
+  }
+}
+@media (max-width: 1020px) {
+  .top:has(nav) {
+    flex-wrap: wrap;
+    nav {
+      order: 3;
+      flex: 1 0 100%;
+      justify-content: center;
+      flex-wrap: wrap;
+      button {
+        flex: auto;
+      }
+    }
+  }
+}
+@media (max-width: 540px) {
+  .top:has(nav) nav button {
+    flex: 1 0 45%;
+    font-size: 12px;
+    min-height: 38px;
+  }
+}
+</style>

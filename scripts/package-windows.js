@@ -36,23 +36,28 @@ for (const file of [
   "nuxt.config.ts",
   "tsconfig.json",
   "docs/API.md",
+  ".ingest/worker.cjs",
+  "data/rules.json",
+  "docs/IMPORT.md",
   "eslint.config.mjs",
   "START.cmd",
   "TEST.cmd",
   "README.md",
   "public/mark.svg",
   "public/moscow.json",
+  "public/overview.json",
   "docs/guide.txt",
   "docs/MAP.txt",
   "docs/measurements.txt",
   "docs/models.drawio",
   "docs/moscow.png",
+  "docs/atlas.png",
   ".output",
 ])
   copy(file);
 for (const folder of ["src", "scripts", "tests", "data"]) {
   for (const file of fs.readdirSync(folder, { recursive: true })) {
-    if (/\.(vue|ts|js|sql|css|scss|geojson)$/.test(file))
+    if (/\.(vue|ts|js|sql|css|scss|osm|pbf|geojson)$/.test(file))
       copy(path.join(folder, file));
   }
 }
@@ -64,6 +69,9 @@ const modules = new Set([
   ),
   "tailwindcss",
   "nitropack",
+  "stream-chain",
+  "xmlchars",
+  "protocol-buffers-schema",
 ]);
 for (const file of fs.readdirSync(".output/server/node_modules", {
   recursive: true,

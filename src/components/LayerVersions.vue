@@ -77,7 +77,9 @@ async function publish(version: number | null) {
   <div id="jobs" class="panel">
     <h1>Версии и загрузка</h1>
     <section>
-      <h2 class="flex items-center gap-2"><FileUp />Новая поставка</h2>
+      <h2 class="flex items-center gap-2">
+        <FileUp />Обновить один учебный слой
+      </h2>
       <p class="muted">
         Выберите файл GeoJSON до 4 МиБ. Публикация заменит весь слой.
       </p>

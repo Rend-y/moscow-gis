@@ -1,3 +1,4 @@
+import { atlasChecks } from "./atlas.test.js";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -359,6 +360,7 @@ async function main() {
       false,
     );
     await req("/api/admin/users", null, 401);
+    await atlasChecks({ server, req, login, eq, cookie: () => cookie });
     db.db.close();
     const re = new Store(file);
     eq("После перезапуска", re.search(1, "", "").features.length, 8);
@@ -369,6 +371,13 @@ async function main() {
   } finally {
     await server.close();
     if (db.db.isOpen) db.db.close();
+    const temp = file + ".atlas";
+    if (fs.existsSync(temp)) {
+      for (const name of fs.readdirSync(temp))
+        if (/^[0-9a-f-]+[.]sqlite([.](input|tmp))?$/.test(name))
+          fs.unlinkSync(path.join(temp, name));
+      fs.rmdirSync(temp);
+    }
     fs.unlinkSync(file);
     fs.rmdirSync(dir);
   }

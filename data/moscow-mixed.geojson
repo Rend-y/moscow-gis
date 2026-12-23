@@ -1,0 +1,326 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P01",
+        "name": "Парк Горького",
+        "note": "На правом берегу Москвы-реки",
+        "leisure": "park",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.600241,
+          55.727095
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P02",
+        "name": "Александровский сад",
+        "note": "У западной стены Кремля",
+        "leisure": "garden",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.613508,
+          55.752145
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P03",
+        "name": "Парк «Зарядье»",
+        "note": "Между Варваркой и Москворецкой набережной",
+        "leisure": "park",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.628952,
+          55.751212
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P04",
+        "name": "Парк «Сокольники»",
+        "note": "К северу от станции метро «Сокольники»",
+        "leisure": "park",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.671631,
+          55.799529
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P05",
+        "name": "Сад «Эрмитаж»",
+        "note": "Каретный Ряд",
+        "leisure": "garden",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609034,
+          55.770744
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P06",
+        "name": "Сад имени Н. Э. Баумана",
+        "note": "Между Старой и Новой Басманными улицами",
+        "leisure": "garden",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.659405,
+          55.767645
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P07",
+        "name": "Нескучный сад",
+        "note": "Между Ленинским проспектом и Москвой-рекой",
+        "leisure": "garden",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.587989,
+          55.717602
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "P08",
+        "name": "Ботанический сад МГУ «Аптекарский огород»",
+        "note": "Рядом с проспектом Мира",
+        "leisure": "garden",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.635748,
+          55.778362
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B01",
+        "name": "Российская государственная библиотека",
+        "note": "Воздвиженка",
+        "amenity": "library",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609532,
+          55.751662
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B02",
+        "name": "Государственная публичная историческая библиотека России",
+        "note": "Старосадский переулок",
+        "amenity": "library",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.640185,
+          55.756127
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B03",
+        "name": "Российская государственная детская библиотека",
+        "note": "Калужская площадь",
+        "amenity": "library",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.612762,
+          55.728521
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "code": "B04",
+        "name": "Библиотека имени А. П. Чехова",
+        "note": "Страстной бульвар",
+        "amenity": "library",
+        "access": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.609066,
+          55.765891
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A1",
+      "properties": {
+        "name": "Учебная школа",
+        "amenity": "school",
+        "building": "yes"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.645,
+          55.765
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A2",
+      "properties": {
+        "name": "Учебная аптека",
+        "amenity": "pharmacy"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.635,
+          55.752
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A3",
+      "properties": {
+        "name": "Учебная остановка",
+        "highway": "bus_stop"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.598,
+          55.748
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A4",
+      "properties": {
+        "name": "Пример прогулочного пути",
+        "highway": "footway"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [
+            37.598,
+            55.748
+          ],
+          [
+            37.609,
+            55.746
+          ],
+          [
+            37.62,
+            55.749
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A5",
+      "properties": {
+        "name": "Учебная зона отдыха",
+        "leisure": "park"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [
+              37.625,
+              55.759
+            ],
+            [
+              37.638,
+              55.759
+            ],
+            [
+              37.632,
+              55.764
+            ],
+            [
+              37.625,
+              55.759
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "A6",
+      "properties": {
+        "name": "Учебная площадка",
+        "site": "demo"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          37.626,
+          55.744
+        ]
+      }
+    }
+  ]
+}

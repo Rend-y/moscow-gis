@@ -34,7 +34,7 @@ function reverse([x, y]: Position): Position {
   ];
 }
 let atlas: Promise<ReturnType<typeof parseAtlas>> | null;
-async function loadAtlas() {
+export async function loadAtlas() {
   if (!atlas)
     atlas = fetch("/moscow.json")
       .then((res) => {
@@ -48,7 +48,7 @@ async function loadAtlas() {
       });
   return atlas;
 }
-function parseAtlas(data: Atlas) {
+export function parseAtlas(data: Atlas) {
   const tiles: Tile[] = [],
     labels: Label[] = [];
   for (const [z, x, y, layers] of data.tiles) {
@@ -127,51 +127,6 @@ export function attachMap(
       camera.y + (y - c.clientHeight / 2) / camera.k,
     ];
   }
-  function drawTile(tile: Tile, X: number, Y: number, size: number) {
-    const k = size / 4096;
-    ctx.save();
-    ctx.translate(X, Y);
-    ctx.beginPath();
-    ctx.rect(-0.4, -0.4, size + 0.8, size + 0.8);
-    ctx.clip();
-    ctx.fillStyle = "#f3f4f3";
-    ctx.fillRect(-1, -1, size + 2, size + 2);
-    ctx.scale(k, k);
-    function paint(name: string, color: string, width = 0) {
-      if (!tile.layers[name]) return;
-      const path = (tile.paths[name] ??= new Path2D(tile.layers[name]));
-      if (width) {
-        ctx.strokeStyle = color;
-        ctx.lineWidth = width / k;
-        ctx.stroke(path);
-      } else {
-        ctx.fillStyle = color;
-        ctx.fill(path);
-      }
-    }
-    ctx.lineJoin = "round";
-    ctx.lineCap = "round";
-    paint("land", "#e7ebf0");
-    paint("school", "#ede7e5");
-    paint("green", "#c3e7d0");
-    paint("wood", "#a0d9b6");
-    if (camera.k > 450) paint("building", "#dcdfe7");
-    paint("river", "#98cff9", 1.8);
-    paint("water", "#98cff9");
-    const scale = Math.min(2.4, Math.max(0.65, Math.sqrt(camera.k / 220)));
-    paint("rail", "#c6cbd4", 1.4 * scale);
-    if (camera.k > 550) paint("path", "#f8f6ed", 1.1 * scale);
-    if (camera.k > 280) paint("service", "#fff", 1.2 * scale);
-    paint("minor", "#ffffff", 1.6 * scale);
-    paint("tertiary", "#ffffff", 2 * scale);
-    paint("secondary", "#ded7c9", 3.3 * scale);
-    paint("secondary", "#fff", 2.45 * scale);
-    for (const l of ["primary", "trunk"]) {
-      paint(l, "#d5d9de", (l === "trunk" ? 4 : 3.35) * scale);
-      paint(l, "#fffdf9", (l === "trunk" ? 3 : 2.5) * scale);
-    }
-    ctx.restore();
-  }
   function draw() {
     const w = c.clientWidth,
       h = c.clientHeight;
@@ -207,7 +162,7 @@ export function attachMap(
       )
         continue;
       if (tile.size < 1 && camera.k <= 135) continue;
-      drawTile(tile, X, Y, size);
+      drawTile(ctx, camera.k, tile, X, Y, size);
     }
     if (area) {
       const v = area.split(",").map(Number);
@@ -481,4 +436,57 @@ export function attachMap(
       $("plus").onclick = $("minus").onclick = $("selectArea").onclick = null;
     },
   };
+}
+
+export function drawTile(
+  ctx: CanvasRenderingContext2D,
+  zoom: number,
+  tile: Tile,
+  X: number,
+  Y: number,
+  size: number,
+) {
+  const k = size / 4096;
+  ctx.save();
+  ctx.translate(X, Y);
+  ctx.beginPath();
+  ctx.rect(-0.4, -0.4, size + 0.8, size + 0.8);
+  ctx.clip();
+  ctx.fillStyle = "#f3f4f3";
+  ctx.fillRect(-1, -1, size + 2, size + 2);
+  ctx.scale(k, k);
+  function paint(name: string, color: string, width = 0) {
+    if (!tile.layers[name]) return;
+    const path = (tile.paths[name] ??= new Path2D(tile.layers[name]));
+    if (width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width / k;
+      ctx.stroke(path);
+    } else {
+      ctx.fillStyle = color;
+      ctx.fill(path);
+    }
+  }
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  paint("land", "#e7ebf0");
+  paint("school", "#ede7e5");
+  paint("green", "#c3e7d0");
+  paint("wood", "#a0d9b6");
+  if (zoom > 450) paint("building", "#dcdfe7");
+  paint("river", "#98cff9", 1.8);
+  paint("water", "#98cff9");
+  const scale = Math.min(2.4, Math.max(0.65, Math.sqrt(zoom / 220)));
+  paint("rail", "#c6cbd4", 1.4 * scale);
+  if (zoom > 550) paint("path", "#f8f6ed", 1.1 * scale);
+  if (zoom > 280) paint("service", "#fff", 1.2 * scale);
+  paint("minor", "#ffffff", 1.6 * scale);
+  paint("tertiary", "#ffffff", 2 * scale);
+  paint("secondary", "#ded7c9", 3.3 * scale);
+  paint("secondary", "#fff", 2.45 * scale);
+  for (const l of ["primary", "trunk"]) {
+    paint(l, "#d5d9de", (l === "trunk" ? 4 : 3.35) * scale);
+    paint(l, "#fffdf9", (l === "trunk" ? 3 : 2.5) * scale);
+  }
+  ctx.restore();
 }

@@ -45,3 +45,12 @@ CREATE TABLE IF NOT EXISTS sessions(
  login TEXT NOT NULL REFERENCES users(login),
  expires INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS datasets(
+ id INTEGER PRIMARY KEY, name TEXT NOT NULL, filename TEXT UNIQUE NOT NULL,
+ author TEXT NOT NULL REFERENCES users(login), stamp TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ progress TEXT NOT NULL DEFAULT 'Приём файла', summary TEXT,
+ state TEXT NOT NULL DEFAULT 'reading' CHECK(state IN ('reading','ready','failed')),
+ published INTEGER NOT NULL DEFAULT 0 CHECK(published IN (0,1))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS published_dataset ON datasets(published) WHERE published=1;

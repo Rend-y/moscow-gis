@@ -1,0 +1,346 @@
+.atlas {
+  $line: #dce4ef;
+  $blue: #2554cf;
+  background: #f3f6fb;
+  .atlas-tools,
+  .summary,
+  .state,
+  .bulk,
+  .field,
+  .switch,
+  summary,
+  label,
+  h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .atlas-tools {
+    padding: 14px 26px;
+    background: white;
+    border-bottom: 1px solid $line;
+    flex-wrap: wrap;
+  }
+  h1 {
+    font-size: 21px;
+    white-space: nowrap;
+    margin-right: 8px;
+    svg {
+      color: $blue;
+    }
+  }
+  select {
+    flex: 1;
+    max-width: 380px;
+    min-width: 120px;
+    height: 42px;
+  }
+  .state {
+    color: #8e5013;
+    font-size: 13px;
+    font-weight: 600;
+    background: #fff2da;
+    border-radius: 20px;
+    padding: 7px 12px;
+    gap: 6px;
+    svg {
+      width: 16px;
+    }
+  }
+  .live {
+    color: #087257;
+    background: #def6ec;
+  }
+  .secondary {
+    margin-left: auto;
+    background: #edf3ff;
+    color: $blue;
+  }
+  .blank {
+    margin: clamp(28px, 10vh, 125px) auto;
+    width: min(620px, 93%);
+    padding: 56px 26px;
+    text-align: center;
+    background: white;
+    border: 2px dashed #b5c7e9;
+    border-radius: 20px;
+  }
+  .upload-mark {
+    display: grid;
+    place-items: center;
+    width: 68px;
+    height: 68px;
+    border-radius: 20px;
+    background: #edf3ff;
+    color: $blue;
+    margin: 0 auto 20px;
+    svg {
+      width: 32px;
+      height: 32px;
+    }
+  }
+  .blank h2 {
+    font-size: 25px;
+  }
+  .blank p {
+    max-width: 440px;
+    margin: 12px auto 24px;
+    color: #516581;
+  }
+  .blank small {
+    display: block;
+    color: #546781;
+    margin-top: 18px;
+  }
+  progress {
+    width: min(360px, 100%);
+    accent-color: $blue;
+  }
+  .explorer {
+    height: calc(100dvh - 146px);
+    min-height: 530px;
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+  }
+  aside {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: #fff;
+    z-index: 1;
+    box-shadow: 4px 0 16px #132f5310;
+  }
+  .filters {
+    padding: 18px 19px 12px;
+    border-bottom: 1px solid $line;
+  }
+  .summary,
+  .bulk {
+    justify-content: space-between;
+  }
+  .summary {
+    font-size: 16px;
+    margin-bottom: 12px;
+    span {
+      font-size: 13px;
+      color: #50627a;
+    }
+  }
+  .problems {
+    font-size: 13px;
+    color: #8e5013;
+    max-height: 105px;
+    overflow: auto;
+    overflow-wrap: anywhere;
+    summary {
+      padding: 6px 0;
+    }
+  }
+  .field {
+    position: relative;
+    margin: 8px 0;
+    color: #586e8f;
+    svg {
+      position: absolute;
+      left: 13px;
+    }
+    input {
+      width: 100%;
+      padding-left: 40px;
+      height: 42px;
+      font-size: 14px;
+    }
+  }
+  .switch {
+    background: #edf1f7;
+    border-radius: 11px;
+    padding: 4px;
+    margin-top: 15px;
+    gap: 2px;
+    button {
+      font-size: 13px;
+      flex: auto;
+      padding: 0 6px;
+      min-height: 34px;
+      color: #486080;
+      &.on {
+        background: #fff;
+        box-shadow: 0 1px 5px #19275319;
+        color: $blue;
+        border-radius: 8px;
+      }
+    }
+  }
+  .tree {
+    flex: 1;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 0 18px 16px;
+    details {
+      border-bottom: 1px solid $line;
+    }
+  }
+  .bulk button {
+    font-size: 13px;
+    color: $blue;
+    min-height: 40px;
+    padding: 0 4px;
+  }
+  summary {
+    cursor: pointer;
+    min-height: 46px;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+    list-style: none;
+    svg:first-child {
+      width: 15px;
+      color: #5a6e89;
+    }
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  details[open] summary svg:first-child {
+    transform: rotate(90deg);
+  }
+  label {
+    min-height: 38px;
+    padding: 5px 5px 5px 26px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    color: #334963;
+  }
+  label:hover,
+  summary:hover {
+    background: #f4f7fc;
+  }
+  summary span,
+  label span {
+    margin-left: auto;
+    color: #536982;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  input[type="checkbox"] {
+    width: 17px;
+    height: 17px;
+    accent-color: $blue;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+  #atlasExport {
+    margin: 12px;
+    font-size: 13px;
+  }
+  .items button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .scene {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .fit,
+  .counter,
+  .info {
+    position: absolute;
+    background: white;
+    box-shadow: 0 2px 14px #18305222;
+    border: 1px solid $line;
+    border-radius: 12px;
+  }
+  .fit {
+    left: 16px;
+    top: 14px;
+  }
+  .counter {
+    left: 16px;
+    bottom: 40px;
+    padding: 8px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #294363;
+  }
+  .info {
+    left: 15px;
+    bottom: 32px;
+    width: min(370px, calc(100% - 30px));
+    overflow: auto;
+    max-height: 62%;
+    padding: 20px;
+    overflow-wrap: anywhere;
+  }
+  .info h2 {
+    margin-bottom: 10px;
+    padding-right: 25px;
+  }
+  .info small {
+    color: $blue;
+    font-weight: 600;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 38% 1fr;
+    gap: 8px;
+    font-size: 13px;
+  }
+  dt {
+    color: #516581;
+  }
+  @media (max-width: 1020px) {
+    .explorer {
+      height: calc(100dvh - 220px);
+      grid-template-columns: 300px minmax(0, 1fr);
+    }
+    .atlas-tools {
+      padding: 10px;
+    }
+  }
+  @media (max-width: 740px) {
+    .atlas-tools {
+      gap: 7px;
+      select {
+        flex: 1 1 100%;
+        max-width: none;
+      }
+      h1 {
+        font-size: 18px;
+      }
+      .secondary {
+        margin: 0;
+      }
+      button {
+        padding: 0 9px;
+        font-size: 13px;
+      }
+    }
+    .explorer {
+      display: flex;
+      flex-direction: column;
+      height: auto;
+    }
+    .scene {
+      height: 56vh;
+      min-height: 355px;
+      order: -1;
+    }
+    .tree {
+      max-height: 56vh;
+      flex: auto;
+    }
+    .filters {
+      padding: 14px;
+    }
+    .fit {
+      font-size: 12px;
+      left: 10px;
+      top: 10px;
+    }
+    .counter {
+      bottom: 38px;
+    }
+  }
+}

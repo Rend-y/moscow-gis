@@ -11,7 +11,7 @@ import type {
   Viewer,
 } from "../shared/types.ts";
 export { roles } from "../shared/types.ts";
-async function request<T>(
+export async function request<T>(
   path: string,
   body?: object,
   method: "POST" | "PATCH" = "POST",

@@ -1,6 +1,6 @@
 {
   "name": "moscow-gis",
-  "version": "4.0.0",
+  "version": "5.0.0",
   "private": true,
   "engines": {
     "node": ">=24"
@@ -15,20 +15,29 @@
     "test": "node tests/portal.test.js",
     "benchmark": "node scripts/benchmark.js",
     "package:win": "node scripts/package-windows.js",
-    "typecheck": "nuxt prepare && vue-tsc --noEmit -p tsconfig.json"
+    "typecheck": "nuxt prepare && vue-tsc --noEmit -p tsconfig.json",
+    "predev": "node scripts/worker.js",
+    "prebuild": "node scripts/worker.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.2",
     "@lucide/vue": "1.95.0",
     "h3": "1.15.11",
+    "leaflet": "1.9.4",
     "nuxt": "4.7.1",
+    "pbf": "4.0.2",
+    "saxes": "6.0.0",
+    "stream-json": "1.9.1",
     "vue": "3.5.48",
     "vue-router": "5.7.6"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@tailwindcss/vite": "4.3.5",
+    "@types/geojson": "7946.0.16",
+    "@types/leaflet": "1.9.23",
     "@types/node": "24.19.5",
+    "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "eslint-config-prettier": "10.2.0",
     "eslint-plugin-vue": "10.14.0",

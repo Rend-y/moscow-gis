@@ -5,3 +5,8 @@
 *.vue text eol=lf
 *.mjs text eol=lf
 public/moscow.json -diff
+
+*.ts text eol=lf
+*.scss text eol=lf
+*.pbf binary
+public/overview.json -diff

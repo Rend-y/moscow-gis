@@ -12,6 +12,9 @@ export function database() {
       process.env.GIS_DB || path.join(process.cwd(), "moscow.sqlite"),
     );
     db.init();
+    db.run(
+      "UPDATE datasets SET state='failed',progress='Обработка прервана при перезапуске' WHERE state='reading'",
+    );
     if (needsSetup(db)) {
       setupCode = process.env.GIS_SETUP_CODE || randomBytes(10).toString("hex");
       if (!process.env.GIS_SETUP_CODE)

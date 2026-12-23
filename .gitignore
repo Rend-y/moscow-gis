@@ -19,3 +19,9 @@ coverage/
 *.tsbuildinfo
 
 dist/
+
+.ingest/
+*.atlas/
+*.pbf
+!data/demo.osm.pbf
+!data/load-moscow.osm.pbf
