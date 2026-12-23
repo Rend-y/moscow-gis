@@ -29,8 +29,12 @@ import {
 import { attachMap } from "../map/canvas.ts";
 import { api } from "../lib/client.ts";
 import type { PortalView } from "../shared/types.ts";
-const props = defineProps<{ page: PortalView; pending: boolean }>();
-const emit = defineEmits(["error", "reload"]);
+const props = defineProps<{
+  page: PortalView;
+  pending: boolean;
+  hasPublication: boolean;
+}>();
+const emit = defineEmits(["error", "reload", "map"]);
 const router = useRouter();
 const points = computed(() => props.page.result.features);
 const query = ref(props.page.q),
@@ -145,7 +149,15 @@ async function download() {
   <div id="grid" :aria-busy="pending">
     <aside class="sidebar">
       <form id="filter" action="/" method="get" @submit.prevent="search">
-        <h1>Объекты на карте</h1>
+        <button
+          v-if="hasPublication"
+          type="button"
+          class="primary mb-3"
+          @click="emit('map')"
+        >
+          К опубликованной карте
+        </button>
+        <h1>Учебные слои</h1>
         <div class="search flex items-center gap-2">
           <Search /><input
             id="q"

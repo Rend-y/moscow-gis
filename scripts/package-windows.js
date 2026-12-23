@@ -52,6 +52,8 @@ for (const file of [
   "docs/models.drawio",
   "docs/moscow.png",
   "docs/atlas.png",
+  "docs/versions.png",
+  "docs/published.png",
   ".output",
 ])
   copy(file);

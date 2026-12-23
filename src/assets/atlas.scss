@@ -29,11 +29,11 @@
       color: $blue;
     }
   }
-  select {
-    flex: 1;
-    max-width: 380px;
-    min-width: 120px;
-    height: 42px;
+  #snapshot {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 550;
+    color: #365379;
   }
   .state {
     color: #8e5013;
@@ -119,6 +119,8 @@
     justify-content: space-between;
   }
   .summary {
+    flex-wrap: wrap;
+    gap: 4px 8px;
     font-size: 16px;
     margin-bottom: 12px;
     span {
@@ -302,7 +304,7 @@
   @media (max-width: 740px) {
     .atlas-tools {
       gap: 7px;
-      select {
+      #snapshot {
         flex: 1 1 100%;
         max-width: none;
       }

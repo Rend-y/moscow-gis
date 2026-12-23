@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import type { PortalView, Viewer } from "../shared/types.ts";
 import type { Dataset } from "../shared/atlas.ts";
-import { Layers, Upload } from "@lucide/vue";
+import AtlasVersions from "../components/AtlasVersions.vue";
+import { request as post } from "../lib/client.ts";
 import AtlasView from "../components/AtlasView.vue";
 import AuthDialog from "../components/AuthDialog.vue";
 import { ref, computed, watch } from "vue";
-import { useAsyncData, useRequestFetch, useRoute } from "#imports";
+import { useAsyncData, useRequestFetch, useRoute, useRouter } from "#imports";
 import {
   CircleHelp,
   LogIn,
@@ -38,18 +39,30 @@ const viewer = computed<Viewer>(
   () =>
     page.value?.viewer ?? { role: "visitor", user: null, setupNeeded: false },
 );
-const { data: datasets, refresh: refreshAtlas } = await useAsyncData(
-  "atlas",
-  () => request<Dataset[]>("/api/atlas"),
-);
+const {
+  data: datasets,
+  refresh: refreshAtlas,
+  error: catalogError,
+} = await useAsyncData("atlas", () => request<Dataset[]>("/api/atlas"));
 const canUpload = computed(() =>
   ["operator", "admin"].includes(viewer.value.role),
 );
-const tab = ref(
-  datasets.value?.some((d) => d.published) && !route.fullPath.includes("?")
-    ? "atlas"
-    : "map",
+const router = useRouter();
+const tab = ref("map");
+const preview = ref<number>();
+const publishing = ref(false);
+const published = computed(() =>
+  datasets.value?.find((d) => d.published && d.state === "ready"),
 );
+const activeMap = computed(() => {
+  if (preview.value && canUpload.value)
+    return (
+      datasets.value?.find(
+        (d) => d.id === preview.value && d.state === "ready",
+      ) ?? published.value
+    );
+  return route.query.layer ? undefined : published.value;
+});
 const dialog = ref<InstanceType<typeof AuthDialog> | null>(null);
 const help = ref<HTMLDialogElement | null>(null);
 const notice = ref("");
@@ -59,9 +72,54 @@ watch(page, () => {
   notice.value = "";
 });
 async function navigate(key: string) {
-  if (key === "map" && tab.value !== "map") await refresh();
-  tab.value = key;
   notice.value = "";
+  if (key === "jobs" || key === "map") await refreshAtlas();
+  if (key === "map") {
+    if (route.fullPath !== "/") await router.replace("/");
+    else if (!published.value) await refresh();
+  }
+  preview.value = undefined;
+  tab.value = key;
+}
+async function training() {
+  notice.value = "";
+  preview.value = undefined;
+  await router.push({
+    path: "/",
+    query: { layer: String(page.value?.layer || 1) },
+  });
+  await refresh();
+  tab.value = "map";
+}
+async function openVersion(d: Dataset) {
+  if (d.published) {
+    await navigate("map");
+    return;
+  }
+  notice.value = "";
+  preview.value = d.id;
+  tab.value = "map";
+}
+async function publish(d: Dataset) {
+  if (
+    publishing.value ||
+    !confirm(
+      "Опубликовать «" +
+        d.name +
+        "» для всех пользователей? Предыдущую версию можно вернуть из истории.",
+    )
+  )
+    return;
+  publishing.value = true;
+  try {
+    await post("atlas/publish", { id: d.id });
+    await navigate("map");
+  } catch (e) {
+    notice.value =
+      e instanceof Error ? e.message : "Не удалось опубликовать карту";
+  } finally {
+    publishing.value = false;
+  }
 }
 async function auth() {
   if (!viewer.value.user) {
@@ -102,13 +160,6 @@ async function auth() {
           <Map />Карта
         </button>
         <button
-          id="atlasTab"
-          :class="{ active: tab === 'atlas' }"
-          @click="navigate('atlas')"
-        >
-          <Layers />Слои по тегам
-        </button>
-        <button
           v-if="canUpload"
           id="jobsTab"
           :class="{ active: tab === 'jobs' }"
@@ -144,34 +195,60 @@ async function auth() {
         </button>
       </div>
     </header>
-    <p v-if="notice || page.message || error" id="notice" role="alert">
-      {{ notice || page.message || "Не удалось обновить страницу" }}
+    <p
+      v-if="
+        notice ||
+        (tab === 'map' && !activeMap && page.message) ||
+        error ||
+        catalogError
+      "
+      id="notice"
+      role="alert"
+    >
+      {{
+        notice ||
+        (catalogError ? "Не удалось обновить версии карты" : page.message) ||
+        "Не удалось обновить страницу"
+      }}
     </p>
-    <main id="content" :class="{ workspace: tab === 'map' }">
+    <main id="content" :class="{ workspace: tab === 'map' && !activeMap }">
+      <AtlasView
+        v-if="tab === 'map' && activeMap"
+        :key="activeMap.id"
+        :snapshot="activeMap"
+        :role="viewer.role"
+        :publishing="publishing"
+        @error="notice = $event"
+        @publish="activeMap && publish(activeMap)"
+        @back="navigate('jobs')"
+        @training="training"
+      />
       <MapView
-        v-if="tab === 'map'"
+        v-else-if="tab === 'map' && !catalogError"
         :page="page"
+        :has-publication="!!published"
         :pending="status === 'pending'"
         @error="notice = $event"
         @reload="refresh()"
+        @map="navigate('map')"
       />
-      <AtlasView
-        v-if="tab === 'atlas'"
+      <AtlasVersions
+        v-if="canUpload"
+        v-show="tab === 'jobs'"
         :datasets="datasets || []"
-        :role="viewer.role"
+        :publishing="publishing"
+        @open="openVersion"
+        @publish="publish"
+        @error="notice = $event"
         @refresh="refreshAtlas()"
-        @error="notice = $event"
       />
-      <div v-if="tab === 'jobs'" class="open-atlas">
-        <button class="primary" @click="navigate('atlas')">
-          <Upload />Загрузить один файл по тегам
+      <details v-if="tab === 'jobs' && canUpload" class="training-panel">
+        <summary>Учебные слои · Парки и библиотеки</summary>
+        <button class="secondary" @click="training">
+          Открыть учебные слои
         </button>
-      </div>
-      <LayerVersions
-        v-if="tab === 'jobs'"
-        :initial-layer="page.layer"
-        @error="notice = $event"
-      />
+        <LayerVersions :initial-layer="page.layer" @error="notice = $event" />
+      </details>
       <AdminPanel
         v-if="tab === 'admin'"
         :actor="viewer.user"
@@ -185,18 +262,19 @@ async function auth() {
       </button>
       <h2 id="helpTitle">Как работать с картой</h2>
       <p>
-        Для общего файла выберите «Слои по тегам». Оператор загружает снимок,
-        проверяет группы и публикует его. Включайте слои флажками, приближайте
-        группы точек и фильтруйте объекты по тегам.
+        «Карта» открывает опубликованную версию. Найдите категорию или слой в
+        списке, включите нужные флажки и приближайте группы объектов. Поиск по
+        названию и фильтр по тегу действуют в пределах видимой области.
       </p>
       <p>
-        Выберите парки или библиотеки. Введите часть названия и нажмите Enter.
-        Откройте объект из списка или нажмите на его номер на карте.
+        В разделе «Версии и загрузка» оператор или администратор выбирает файл,
+        проверяет предпросмотр и публикует версию. Пока идёт обработка, на карте
+        остаётся предыдущая публикация. Вернуться к ней можно из истории.
       </p>
       <p>
-        Чтобы сузить поиск, нажмите «Выделить область» и протяните рамку. Можно
-        также ввести границы кнопкой справа от неё. «Весь слой» сбрасывает поиск
-        и область.
+        До первой публикации открываются учебные слои парков и библиотек. Позже
+        они доступны по кнопке «Учебные слои». У этих двух слоёв своя история и
+        поиск по выделенной области.
       </p>
       <p>
         После входа аналитик может скачать GeoJSON, оператор — обновить слои,
@@ -213,10 +291,22 @@ async function auth() {
 </template>
 
 <style lang="scss">
-.open-atlas {
+.training-panel {
   max-width: 1190px;
   margin: 24px auto 0;
-  padding: 0 24px;
+  padding: 0 28px 40px;
+  summary {
+    cursor: pointer;
+    font-weight: 600;
+    color: #355078;
+    padding: 14px 0;
+  }
+  .panel {
+    padding: 0;
+  }
+  @media (max-width: 600px) {
+    padding: 0 12px 32px;
+  }
 }
 @media (max-width: 1530px) {
   .top:has(nav) {

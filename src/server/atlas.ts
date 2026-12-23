@@ -183,10 +183,14 @@ export async function upload(
   }
 }
 export async function selection(db: Store, event: H3Event, token?: string) {
+  // A complete list of numeric IDs fits inside its serialized layer catalog.
+  const catalog = db.one<{ bytes: number }>(
+    "SELECT coalesce(max(octet_length(summary)),0) AS bytes FROM datasets WHERE state='ready'",
+  );
   const { id, bbox, layers, q, tag, offset } = await json(
     event,
     ["id", "bbox", "layers", "q", "tag", "offset"],
-    65536,
+    65536 + (catalog?.bytes ?? 0),
   );
   const row = rowFor(db, positiveId(id));
   if (!row.published) requireRole(db, token, "operator", "Предпросмотр");

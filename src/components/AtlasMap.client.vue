@@ -43,12 +43,25 @@ function focus(item: AtlasFeature) {
   const b = L.geoJSON(item.geometry).getBounds();
   if (b.isValid()) map?.fitBounds(b, { maxZoom: 17, padding: [50, 50] });
 }
+// Merge nearby screen markers without modifying the server counts or original features.
+function circles(m: L.Map) {
+  const groups: { x: number; y: number; n: number; point: L.Point }[] = [];
+  for (const { x, y, n } of [...props.data.clusters].sort(
+    (a, b) => b.n - a.n,
+  )) {
+    const point = m.latLngToLayerPoint([y, x]);
+    const nearest = groups.find((g) => g.point.distanceTo(point) < 68);
+    if (nearest) nearest.n += n;
+    else groups.push({ x, y, n, point });
+  }
+  return groups;
+}
 function render() {
   if (!map) return;
   marks.clearLayers();
   if (props.data.clusters.length) {
-    for (const c of props.data.clusters) {
-      const size = c.n > 999 ? 54 : 42;
+    for (const c of circles(map)) {
+      const size = c.n >= 100000 ? 62 : c.n > 999 ? 52 : 42;
       const marker = L.marker([c.y, c.x], {
         title: "Приблизить группу · " + c.n,
         icon: L.divIcon({
@@ -149,7 +162,7 @@ defineExpose({ fit, focus });
     background: #214fc5;
     color: white;
     font:
-      700 13px "Inter Variable",
+      700 12px "Inter Variable",
       Arial;
     border: 3px solid white;
     box-shadow:

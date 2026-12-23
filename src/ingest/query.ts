@@ -5,11 +5,16 @@ import type {
   Cluster,
   MapResult,
 } from "../shared/atlas.ts";
-function selection(query: AtlasQuery) {
+function selection(query: AtlasQuery, countsOnly = false) {
   const [w, s, e, n] = query.bbox;
   const args: SQLInputValue[] = [w, e, s, n];
+  // The R-tree already contains every bounding box. Full-map counts do not need geometry or tags.
+  const join =
+    countsOnly && !query.layers && !query.tag && !query.q
+      ? ""
+      : " CROSS JOIN features f ON f.id=b.id";
   let from =
-    " FROM boxes b CROSS JOIN features f ON f.id=b.id WHERE b.e>=? AND b.w<=? AND b.n>=? AND b.s<=?";
+    " FROM boxes b" + join + " WHERE b.e>=? AND b.w<=? AND b.n>=? AND b.s<=?";
   if (query.layers) {
     from += " AND f.layer IN (SELECT value FROM json_each(?))";
     args.push(JSON.stringify(query.layers));
@@ -55,7 +60,7 @@ function* features(
 export function lookup(path: string, q: AtlasQuery): MapResult {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    const { from, args } = selection(q);
+    const { from, args } = selection(q, true);
     const [w, s, e, n] = q.bbox;
     const dx = (e - w) / 15,
       dy = (n - s) / 11;

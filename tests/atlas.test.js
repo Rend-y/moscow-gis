@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { classify } from "../src/ingest/classify.ts";
 import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 export async function atlasChecks({ server, req, login, eq, cookie }) {
@@ -28,6 +29,34 @@ export async function atlasChecks({ server, req, login, eq, cookie }) {
     (await send("data.txt", "x")).status,
     400,
   );
+  const cases = [
+    [{ building: "yes", amenity: "cafe;school" }, "Образование", "Школы"],
+    [{ material: "iron", barrier: "fence" }, "Ограждения и преграды", "Заборы"],
+    [{ entrance: "staircase", "addr:flats": "25-30" }, "Входы", "Подъезды"],
+    [
+      { type: "multipolygon", building: "apartments" },
+      "Здания",
+      "Многоквартирные дома",
+    ],
+    [
+      { type: "restriction", restriction: "no_u_turn" },
+      "Ограничения движения",
+      "Разворот запрещён",
+    ],
+    [{ name: "Дом", "addr:housenumber": "13" }, "Адреса", "Номера домов"],
+  ];
+  for (const [tags, category, title] of cases) {
+    const info = classify(tags);
+    eq(
+      "Классификация · " + title,
+      [info.category, info.title],
+      [category, title],
+    );
+    assert.deepEqual(
+      classify(Object.fromEntries(Object.entries(tags).reverse())),
+      info,
+    );
+  }
   const d = await upload("moscow-mixed.geojson");
   assert.equal(d.state, "ready", d.progress);
   const { summary: s, id } = d;
@@ -42,8 +71,8 @@ export async function atlasChecks({ server, req, login, eq, cookie }) {
     18,
   );
   eq(
-    "Неизвестный тег",
-    s.layers.some((l) => l.category === "Прочие · site"),
+    "Тематический слой для site",
+    s.layers.some((l) => l.category === "Комплексы объектов"),
     true,
   );
   const base = {
@@ -155,6 +184,53 @@ export async function atlasChecks({ server, req, login, eq, cookie }) {
       .items.length,
     100,
   );
+  const many = await upload(
+    "many.geojson",
+    JSON.stringify({
+      type: "FeatureCollection",
+      features: Array.from({ length: 15000 }, (_, i) => ({
+        ...features[0],
+        id: i,
+        properties: { custom_kind: "kind_" + i },
+      })),
+    }),
+  );
+  assert.equal(many.state, "ready", many.progress);
+  const catalog = many.summary.layers;
+  eq(
+    "15 000 самостоятельных слоёв без переполнения",
+    [
+      catalog.length,
+      new Set(catalog.map((l) => l.title)).size,
+      catalog.every((l) => l.count === 1),
+    ],
+    [15000, 15000, true],
+  );
+  const last = catalog.find((l) => l.id === 15000);
+  eq(
+    "Выбор слоя за прежней границей",
+    (await query({ id: many.id, layers: [last.id] })).items[0].tags.custom_kind,
+    "kind_14999",
+  );
+  eq(
+    "Большой список ID в запросе",
+    (await query({ id: many.id, layers: catalog.slice(1).map((l) => l.id) }))
+      .count,
+    14999,
+  );
+  await req("/api/atlas/publish", { id: many.id });
+  await login("analyst");
+  const high = await req("/api/atlas/export", {
+    ...base,
+    id: many.id,
+    layers: [last.id],
+  });
+  eq(
+    "Экспорт последнего слоя",
+    high.features.map((f) => f.properties.custom_kind),
+    ["kind_14999"],
+  );
+  await login("operator");
   await req("/api/atlas/publish", { id: big.id });
   await req("/api/atlas/publish", { id });
   await req("/api/auth/logout", {});
@@ -164,4 +240,14 @@ export async function atlasChecks({ server, req, login, eq, cookie }) {
     [id],
   );
   eq("Публичная карта", (await query()).count, 18);
+  const html = await (await fetch(server.url + "/")).text();
+  const body = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+  eq(
+    "Главная показывает опубликованный файл",
+    body.includes('id="snapshot"') &&
+      body.includes("moscow-mixed.geojson") &&
+      !body.includes('id="atlasTab"') &&
+      !body.includes('id="atlasFile"'),
+    true,
+  );
 }

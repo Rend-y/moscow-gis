@@ -54,21 +54,16 @@ export async function ingest(
     const index = db.prepare("INSERT INTO boxes VALUES(?,?,?,?,?)");
     function save(code: string, tags: Tags, g: Geometry | null) {
       const b = g && geometryBounds(g);
-      if (!b) {
+      if (!g || !b) {
         skip(code + " — нет полной геометрии WGS 84");
         return;
       }
-      const info = classify(tags);
+      const info = classify(tags, g.type);
       const key = JSON.stringify([info.category, info.title]);
       let layer = layers.get(key);
       if (!layer) {
-        if (layers.size >= 4095) {
-          info.category = "Прочие объекты";
-          info.title = "Другие значения";
-        }
-        const k = JSON.stringify([info.category, info.title]);
-        layer = layers.get(k) ?? { ...info, id: layers.size + 1, count: 0 };
-        layers.set(k, layer);
+        layer = { ...info, id: layers.size + 1, count: 0 };
+        layers.set(key, layer);
       }
       const name = String(
         tags["name:ru"] || tags.name || tags.title || tags.ref || code,

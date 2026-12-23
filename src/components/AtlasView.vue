@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, watch, onBeforeUnmount, shallowRef } from "vue";
 import {
-  Upload,
   Layers,
   Eye,
+  ArrowLeft,
   Check,
   Download,
   Maximize,
@@ -33,8 +33,17 @@ import type {
   LayerInfo,
 } from "../shared/atlas.ts";
 import type { Role } from "../shared/types.ts";
-const props = defineProps<{ datasets: Dataset[]; role: Role }>();
-const emit = defineEmits<{ error: [msg: string]; refresh: [] }>();
+const props = defineProps<{
+  snapshot: Dataset;
+  role: Role;
+  publishing: boolean;
+}>();
+const emit = defineEmits<{
+  error: [msg: string];
+  publish: [];
+  back: [];
+  training: [];
+}>();
 const icons: Record<string, typeof MapPin> = {
   pin: MapPin,
   trees: Trees,
@@ -49,15 +58,7 @@ const icons: Record<string, typeof MapPin> = {
   water: Waves,
 };
 const canEdit = computed(() => ["operator", "admin"].includes(props.role));
-const current = ref(
-  props.datasets.find((d) => d.state === "reading")?.id ??
-    props.datasets.find((d) => d.published)?.id ??
-    props.datasets[0]?.id,
-);
-const snapshot = computed(() =>
-  props.datasets.find((d) => d.id === current.value),
-);
-const summary = computed(() => snapshot.value?.summary);
+const summary = computed(() => props.snapshot.summary);
 const layers = computed(() => summary.value?.layers ?? []);
 const groups = computed(() => {
   const map = new Map<string, LayerInfo[]>();
@@ -71,14 +72,34 @@ const groups = computed(() => {
     count: rows.reduce((s, l) => s + l.count, 0),
   }));
 });
-const picker = ref<HTMLInputElement>(),
-  uploading = ref(false),
-  percent = ref(0),
-  working = ref(false),
+const layerSearch = ref("");
+const pageSize = 80;
+const visibleRows = ref<Record<string, number>>({});
+const matchingGroups = computed(() => {
+  const value = layerSearch.value.trim().toLowerCase();
+  return groups.value
+    .map((group) => {
+      const rows =
+        !value || group.category.toLowerCase().includes(value)
+          ? group.rows
+          : group.rows.filter((row) => row.title.toLowerCase().includes(value));
+      return {
+        ...group,
+        rows,
+        count: rows.reduce((n, r) => n + r.count, 0),
+        displayed: rows.slice(0, visibleRows.value[group.category] ?? pageSize),
+      };
+    })
+    .filter((g) => g.rows.length);
+});
+watch(layerSearch, () => {
+  visibleRows.value = {};
+});
+const working = ref(false),
   exporting = ref(false);
 const q = ref(""),
   tag = ref(""),
-  selected = ref<number[]>([]),
+  selected = shallowRef(new Set<number>()),
   showList = ref(false),
   offset = ref(0);
 const area = ref<Box>(),
@@ -95,43 +116,22 @@ const error = (e: unknown) =>
     e instanceof Error ? e.message : "Не удалось выполнить операцию",
   );
 let timer: ReturnType<typeof setTimeout>,
-  poll: ReturnType<typeof setInterval>,
   version = 0;
 function all(on: boolean) {
-  selected.value = on ? layers.value.map((l) => l.id) : [];
+  selected.value = new Set(on ? layers.value.map((l) => l.id) : []);
 }
-watch(current, () => {
-  chosen.value = undefined;
-  area.value = undefined;
-  data.value = empty();
-  showList.value = false;
-  q.value = tag.value = "";
-  emit("error", "");
-});
-watch(
-  () => (summary.value ? current.value : null),
-  () => all(true),
-  { immediate: true },
-);
-watch(
-  () => props.datasets.some((d) => d.state === "reading"),
-  (on) => {
-    clearInterval(poll);
-    if (on) poll = setInterval(() => emit("refresh"), 1400);
-  },
-  { immediate: true },
-);
+// The parent keys this view by immutable dataset ID. Polling a different import must not reset filters.
+all(true);
 onBeforeUnmount(() => {
-  clearInterval(poll);
   clearTimeout(timer);
   version++;
 });
 function args() {
   return {
-    id: current.value,
+    id: props.snapshot.id,
     bbox: area.value,
     layers:
-      selected.value.length === layers.value.length ? null : selected.value,
+      selected.value.size === layers.value.length ? null : [...selected.value],
     q: q.value,
     tag: tag.value,
     offset: offset.value,
@@ -141,7 +141,7 @@ function refresh(reset = true) {
   if (reset) offset.value = 0;
   clearTimeout(timer);
   const serial = ++version;
-  if (!selected.value.length || !area.value || !summary.value) {
+  if (!selected.value.size || !area.value || !summary.value) {
     data.value = empty();
     working.value = false;
     return;
@@ -185,59 +185,7 @@ function toggle(rows: LayerInfo[], on: boolean) {
   for (const r of rows)
     if (on) values.add(r.id);
     else values.delete(r.id);
-  selected.value = [...values];
-}
-async function upload(file?: File) {
-  if (!file || uploading.value) return;
-  if (file.size > 8 * 1024 ** 3) {
-    emit("error", "Максимальный размер файла 8 ГиБ");
-    return;
-  }
-  uploading.value = true;
-  percent.value = 0;
-  emit("error", "");
-  try {
-    const result = await new Promise<{ id: number }>((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open(
-        "POST",
-        "/api/atlas/import?name=" + encodeURIComponent(file.name),
-      );
-      xhr.setRequestHeader("Content-Type", "application/octet-stream");
-      xhr.responseType = "json";
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable)
-          percent.value = Math.round((e.loaded / e.total) * 100);
-      };
-      xhr.onload = () =>
-        xhr.status === 202
-          ? resolve(xhr.response)
-          : reject(Error(xhr.response?.error || "Ошибка загрузки"));
-      xhr.onerror = () => reject(Error("Сервер недоступен"));
-      xhr.send(file);
-    });
-    current.value = result.id;
-    emit("refresh");
-  } catch (e) {
-    error(e);
-  } finally {
-    if (picker.value) picker.value.value = "";
-    uploading.value = false;
-  }
-}
-async function publish() {
-  if (
-    !confirm(
-      "Сделать этот снимок доступным всем пользователям? Предыдущую версию можно вернуть из списка.",
-    )
-  )
-    return;
-  try {
-    await request("atlas/publish", { id: current.value });
-    emit("refresh");
-  } catch (e) {
-    error(e);
-  }
+  selected.value = values;
 }
 async function download() {
   exporting.value = true;
@@ -250,7 +198,7 @@ async function download() {
     if (!res.ok) throw Error((await res.json()).error || "Ошибка выгрузки");
     const a = document.createElement("a");
     a.href = URL.createObjectURL(await res.blob());
-    a.download = "moscow-" + current.value + ".geojson";
+    a.download = "moscow-" + props.snapshot.id + ".geojson";
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   } catch (e) {
@@ -261,93 +209,39 @@ async function download() {
 }
 </script>
 <template>
-  <div
-    class="atlas"
-    @dragover.prevent
-    @drop.prevent="canEdit && upload($event.dataTransfer?.files[0])"
-  >
-    <input
-      v-if="canEdit"
-      id="atlasFile"
-      ref="picker"
-      hidden
-      type="file"
-      accept=".pbf,.geojson,.json,.osm,.xml"
-      @change="upload(picker?.files?.[0])"
-    />
+  <div v-if="summary" class="atlas">
     <div class="atlas-tools">
-      <h1><Layers />Слои по тегам</h1>
-      <select
-        v-if="datasets.length"
-        id="snapshot"
-        v-model="current"
-        aria-label="Снимок карты"
+      <h1><Layers />Слои карты</h1>
+      <span id="snapshot" :title="snapshot.name"
+        >№ {{ snapshot.id }} · {{ snapshot.name }}</span
       >
-        <option v-for="d in datasets" :key="d.id" :value="d.id">
-          № {{ d.id }} · {{ d.name }}
-          {{
-            d.published
-              ? " · на карте"
-              : d.state === "failed"
-                ? " · ошибка"
-                : ""
-          }}
-        </option>
-      </select>
-      <span v-if="summary" class="state" :class="{ live: snapshot?.published }"
-        ><Check v-if="snapshot?.published" /><Eye v-else />{{
-          snapshot?.published ? "Опубликовано" : "Предпросмотр"
-        }}</span
-      >
+      <span class="state" :class="{ live: snapshot.published }">
+        <Check v-if="snapshot.published" /><Eye v-else />
+        {{ snapshot.published ? "Опубликовано" : "Предпросмотр" }}
+      </span>
       <button
-        v-if="canEdit && summary"
-        id="newAtlas"
+        v-if="snapshot.published"
+        id="training"
         class="secondary"
-        :disabled="uploading"
-        @click="picker?.click()"
+        @click="emit('training')"
       >
-        <Upload />Другой файл
+        Учебные слои
       </button>
-      <button
-        v-if="canEdit && summary && !snapshot?.published"
-        id="publishAtlas"
-        class="primary"
-        @click="publish"
-      >
-        Опубликовать
-      </button>
-    </div>
-    <div v-if="!summary || uploading" class="blank">
-      <div class="upload-mark"><Upload /></div>
-      <template v-if="uploading || snapshot?.state === 'reading'">
-        <h2 role="status">
-          {{
-            uploading
-              ? "Передача файла · " + percent + " %"
-              : snapshot?.progress
-          }}
-        </h2>
-        <progress v-if="uploading" :value="percent" max="100" /><progress
-          v-else
-        />
-        <p>Файл обрабатывается локально. Оставьте сервер запущенным.</p>
-      </template>
-      <template v-else>
-        <p v-if="snapshot?.state === 'failed'" role="alert">
-          {{ snapshot.progress }}
-        </p>
-        <h2>Один файл для всей карты</h2>
-        <p>
-          Перетащите сюда GeoJSON, OSM XML или OSM PBF до 8 ГиБ. Система
-          определит категории и покажет слои до публикации.
-        </p>
-        <button id="pickAtlas" class="primary" @click="picker?.click()">
-          Выбрать файл
+      <template v-else-if="canEdit">
+        <button class="secondary" @click="emit('back')">
+          <ArrowLeft />К версиям
         </button>
-        <small>Для примера откройте data/moscow-mixed.geojson</small>
+        <button
+          id="publishAtlas"
+          class="primary"
+          :disabled="publishing"
+          @click="emit('publish')"
+        >
+          Опубликовать
+        </button>
       </template>
     </div>
-    <div v-else class="explorer">
+    <div class="explorer">
       <aside>
         <div class="filters">
           <div class="summary">
@@ -393,14 +287,24 @@ async function download() {
           </div>
         </div>
         <div v-if="!showList" class="tree">
+          <div class="field">
+            <Search /><input
+              id="layerSearch"
+              v-model="layerSearch"
+              type="search"
+              placeholder="Найти слой или категорию"
+              aria-label="Найти слой или категорию"
+            />
+          </div>
           <div class="bulk">
             <button @click="all(true)">Выбрать все</button
             ><button id="clearLayers" @click="all(false)">Снять все</button>
           </div>
+          <p v-if="!matchingGroups.length">Слоёв с таким названием нет</p>
           <details
-            v-for="(group, i) in groups"
+            v-for="(group, i) in matchingGroups"
             :key="group.category"
-            :open="i < 5"
+            :open="Boolean(layerSearch.trim()) || i < 5"
           >
             <summary>
               <ChevronRight /><component
@@ -412,10 +316,10 @@ async function download() {
             <label v-if="group.rows.length > 1"
               ><input
                 type="checkbox"
-                :checked="group.rows.every((l) => selected.includes(l.id))"
+                :checked="group.rows.every((l) => selected.has(l.id))"
                 :indeterminate="
-                  group.rows.some((l) => selected.includes(l.id)) &&
-                  !group.rows.every((l) => selected.includes(l.id))
+                  group.rows.some((l) => selected.has(l.id)) &&
+                  !group.rows.every((l) => selected.has(l.id))
                 "
                 @change="
                   toggle(
@@ -423,13 +327,33 @@ async function download() {
                     ($event.target as HTMLInputElement).checked,
                   )
                 "
-              />Вся категория</label
+              />{{
+                layerSearch.trim()
+                  ? "Все найденные в категории"
+                  : "Вся категория"
+              }}</label
             >
-            <label v-for="l in group.rows" :key="l.id"
-              ><input v-model="selected" type="checkbox" :value="l.id" />{{
-                l.title
-              }}<span>{{ fmt(l.count) }}</span></label
+            <label v-for="l in group.displayed" :key="l.id"
+              ><input
+                :checked="selected.has(l.id)"
+                type="checkbox"
+                :value="l.id"
+                @change="
+                  toggle([l], ($event.target as HTMLInputElement).checked)
+                "
+              />{{ l.title }}<span>{{ fmt(l.count) }}</span></label
             >
+            <div v-if="group.displayed.length < group.rows.length" class="bulk">
+              <button
+                @click="
+                  visibleRows[group.category] =
+                    group.displayed.length + pageSize
+                "
+              >
+                Показать ещё ·
+                {{ fmt(group.rows.length - group.displayed.length) }} осталось
+              </button>
+            </div>
           </details>
         </div>
         <div v-else class="tree items">
@@ -460,7 +384,6 @@ async function download() {
       <div class="scene">
         <ClientOnly
           ><AtlasMap
-            :key="current"
             ref="map"
             :bounds="summary.bounds"
             :data="data"
@@ -473,7 +396,7 @@ async function download() {
         <span class="counter" role="status">{{
           working
             ? "Обновление…"
-            : !selected.length
+            : !selected.size
               ? "Включите слои"
               : data.count
                 ? fmt(data.count) + " в окне"

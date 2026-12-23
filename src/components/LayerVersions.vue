@@ -75,13 +75,14 @@ async function publish(version: number | null) {
 </script>
 <template>
   <div id="jobs" class="panel">
-    <h1>Версии и загрузка</h1>
+    <h2>Учебные данные</h2>
     <section>
       <h2 class="flex items-center gap-2">
         <FileUp />Обновить один учебный слой
       </h2>
       <p class="muted">
-        Выберите файл GeoJSON до 4 МиБ. Публикация заменит весь слой.
+        Выберите точечный GeoJSON до 4 МиБ. Изменения касаются только выбранного
+        учебного слоя. Основная карта сохранится.
       </p>
       <div class="row">
         <label
